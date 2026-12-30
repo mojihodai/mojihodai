@@ -1,5 +1,7 @@
 // Nemotron 3 Diarization(streaming Sortformer)の前処理と、録音全体で話者をそろえるための記憶。
-// Hugging Face transformers の nemotron3_diarization (Apache-2.0) を JavaScript に移したもの。
+// Hugging Face transformers の nemotron3_diarization を JavaScript に移して変更したもの。
+// Copyright 2026 The HuggingFace Inc. team. All rights reserved.
+// Licensed under the Apache License, Version 2.0.
 export const MELS = 128, HOP = 160, SUB = 8, DIM = 512, SPK = 8;
 const N = 512, WIN = 400;
 

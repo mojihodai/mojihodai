@@ -10,17 +10,20 @@ Copyright 2026 The Mojihodai Authors
    workers/asr.js と workers/asr-helper.js の並列計算は、tinyasr の web/index.html を変更したもの
    https://github.com/dkaraush/tinyasr
    https://huggingface.co/TelegramMessenger/TinyASR
-   モデルは主に YODAS v3 (ESPnet, CC BY 3.0) で学習されています。
-   https://huggingface.co/datasets/espnet/yodas3   https://creativecommons.org/licenses/by/3.0/
+   提供元によると、モデルは主に ESPnet の YODAS v3 で学習されています（学習用の音声は、このアプリに含みません）。
+   YODAS v3 は CC BY 4.0、収集元の音声は CC BY 3.0 と説明されています。
+   https://huggingface.co/datasets/espnet/yodas3
+   https://creativecommons.org/licenses/by/4.0/   https://creativecommons.org/licenses/by/3.0/
+   WebAssembly に組み込まれた Rust の標準ライブラリなどの表示: vendor/runtime-notices.txt
 2. Silero VAD（発話の検出）  MIT   https://github.com/snakers4/silero-vad
 3. Nemotron 3 Diarization（話者分離、NVIDIA）  OpenMDW-1.1
    https://huggingface.co/nvidia/Nemotron-3-Diarization
    4bit の ONNX 版を変更せずに使用: https://huggingface.co/onnx-community/Nemotron-3-Diarization-ONNX
 4. Hugging Face transformers（3 の前後処理を JavaScript に移したもの: lib/sortformer.js）  Apache-2.0
-   Copyright 2026 The HuggingFace Inc. team   https://github.com/huggingface/transformers
+   Copyright 2026 The HuggingFace Inc. team. All rights reserved.   https://github.com/huggingface/transformers
 5. ONNX Runtime Web 1.31.1  MIT   https://github.com/microsoft/onnxruntime
    この版のソース: https://github.com/microsoft/onnxruntime/tree/v1.31.1
-   同梱ライブラリの表示: vendor/ort-ThirdPartyNotices.txt
+   同梱ライブラリの表示: vendor/ort-ThirdPartyNotices.txt と vendor/runtime-notices.txt
 6. mediabunny 1.66.8（音声・動画の読み込み、変更なし）  MPL-2.0   https://github.com/Vanilagy/mediabunny
    この版のソース: https://github.com/Vanilagy/mediabunny/tree/v1.66.8
 

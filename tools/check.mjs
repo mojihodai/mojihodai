@@ -44,7 +44,7 @@ try {
   await config();
   const count = await inspect("public");
   if (count > 20000) fail("20,000 ファイルを超えています");
-  for (const f of ["LICENSE", "public/LICENSE.txt", "public/THIRD_PARTY.txt", "public/index.html", "public/404.html", "public/app.js", "engine/src/lib.rs", "engine/web/build.sh", "test", archive]) {
+  for (const f of ["LICENSE", "public/LICENSE.txt", "public/THIRD_PARTY.txt", "public/vendor/runtime-notices.txt", "public/index.html", "public/404.html", "public/app.js", "engine/src/lib.rs", "engine/web/build.sh", "test", archive]) {
     if (!await stat(f).then(s => s.size > 0, () => false)) fail("必要なファイルがありません " + f);
   }
   for (const f of ["public/LICENSE.txt", "engine/LICENSE"]) if (await read(f) !== await read("LICENSE")) fail("ライセンスの全文が LICENSE と違います " + f);

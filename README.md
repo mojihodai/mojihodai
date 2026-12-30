@@ -96,4 +96,4 @@ npm test
 
 Copyright 2026 The Mojihodai Authors
 
-[Apache License 2.0](LICENSE) です。使っているモデルとライブラリには、それぞれのライセンスがあります。一覧は [public/THIRD_PARTY.txt](public/THIRD_PARTY.txt) をご覧ください。
+[Apache License 2.0](LICENSE) です。使っているモデルとライブラリには、それぞれのライセンスがあります。一覧は [public/THIRD_PARTY.txt](public/THIRD_PARTY.txt) をご覧ください。再配布するときは、このファイルと `public/vendor/` にある表示のファイルも一緒に渡してください。
