@@ -88,6 +88,10 @@ npm test
 
 [Issues](https://github.com/mojihodai/mojihodai/issues) に書いてください。**誰でも見られる場所なので、録音、文字起こしの文章、個人情報は貼らないでください。**
 
+## 作った人
+
+[@ouchi](https://x.com/ouchi)
+
 ## ライセンス
 
 Copyright 2026 The Mojihodai Authors
