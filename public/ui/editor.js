@@ -1,5 +1,5 @@
 // 本文の表示と編集。spans[i] と state.ss[i] は常に 1 対 1 に対応する。
-import { $, el, place } from "./dom.js";
+import { $, el, place, store, toast } from "./dom.js";
 import { clock } from "../lib/export.js";
 import { paragraphs, retime } from "../lib/transcript.js";
 import { setSpeaker } from "../lib/edit.js";
@@ -13,7 +13,7 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
   const time = (t, onclick) => (!player.ready ? el("span", { className: "time", textContent: clock(t) }) : el("button", { type: "button", className: "time", textContent: clock(t), title: "ここから再生", attr: { "aria-label": `${clock(t)} から再生` }, onclick }));
   /** 文字起こしの途中で、できた文を足していく(まだ編集できない) */
   const draft = ss => out.append(...paragraphs(ss).map(q => {
-    const start = q[0].start, text = el("p", { className: "text" }, el("span", { textContent: q.map(s => s.text).join("") })); drafts.push({ start, end: q.at(-1).end, e: text.firstChild });
+    const start = q[0].start, own = q.map(s => el("span", { textContent: s.text })), text = el("p", { className: "text" }, ...own); own.forEach((e, i) => drafts.push({ start: q[i].start, end: q[i].end, e }));
     return el("div", { className: "p" }, el("div", { className: "meta" }, time(start, () => player.play(start))), text);
   }));
 
@@ -31,7 +31,7 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
       const own = q.map(s => el("span", { className: "s", textContent: s.text, tabIndex: -1 })), first = own[0]; spans.push(...own); if (!at) first.tabIndex = 0;
       return el("div", { className: `p${many ? ` k${k % 8}` : ""}` }, meta, el("p", { className: "text" }, ...own));
     }));
-    now(player.time, false);
+    at = null; now(player.time, !player.audio.paused);
   }
 
   /** 話者を [a の offsetA, b の offsetB) の範囲だけ変える。to が "new" なら新しい話者 */
@@ -40,15 +40,35 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
   }
 
   /* ---- 再生中の文 ---- */
-  const visible = e => { const r = e.getBoundingClientRect(); return r.bottom > 120 && r.top < innerHeight - 100; };
-  function now(t, playing, jump = false) {
-    if (drafts.length) { for (const d of drafts) d.e.classList.toggle("now", t > 0 && t >= d.start && t < d.end + 0.5); return; }
-    const ss = state.ss; let a = 0, b = ss.length; while (a < b) { const m = (a + b) >> 1; ss[m].start <= t + 0.02 ? (a = m + 1) : (b = m); }
-    const i = t > 0 && a && t < Math.min(ss[a - 1].end + 1, ss[a]?.start ?? Infinity) ? a - 1 : -1; if (i === current && !jump) return;
-    const old = spans[current], e = spans[i]; old?.classList.remove("now"); e?.classList.add("now");
-    // 直前の文が見えていたときだけ追いかける(自分で別の所へ動かした人の邪魔をしない)
-    if (e && playing && !editing && getSelection().isCollapsed && !visible(e) && (jump || !old || visible(old))) e.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
-    if (i >= 0 || t === 0) current = i; else current = -1;
+  /** 本文が見えている範囲。上に貼り付く操作や進み具合と、下の再生バーに隠れる所を除く */
+  const area = () => { const bottom = q => document.querySelector(q)?.getBoundingClientRect().bottom || 0, dock = $("dock").getBoundingClientRect(); return [Math.max(0, bottom("#tools"), bottom("#tools .acts"), bottom("#work")), dock.height ? dock.top : innerHeight]; };
+  let part = 0; // 再生中の文の、どのあたりを話しているか(0〜1)
+  /** 見せたい範囲 [上, 下]。1 画面に収まらない長い文は、話しているあたりだけ */
+  const range = (e, room) => { const r = e.getBoundingClientRect(); if (r.height <= room - 8) return [r.top, r.bottom]; const y = r.top + r.height * (e === at ? part : 0); return [Math.max(r.top, y - 30), Math.min(r.bottom, y + 50)]; };
+  const visible = e => { const [top, end] = area(), [a, b] = range(e, end - top); return a >= top && b <= end; };
+  let follow = store.get("follow") !== "0", away = false, hand = -1e9, moved = -1e9, at = null; // away: 自分で別の所へ動かした。hand: 最後に手で動かした時刻。at: 再生中(無音なら直前)の文
+  const still = () => !editing && getSelection().isCollapsed;
+  const goto = e => { moved = performance.now(); hand = -1e9; const [top, end] = area(), [a, b] = range(e, end - top); scrollBy({ top: (a + b - top - end) / 2, behavior: calm.matches ? "auto" : "smooth" }); };
+  /** 再生中の文を追いかける。自分で動かしたあとは止め、戻るボタンを出す */
+  function track(playing) {
+    const seen = !at || !playing || !still() || visible(at); if (at && playing && seen && performance.now() - hand > 1500) away = false;
+    if (!seen && follow && !away && performance.now() - moved > 900) goto(at);
+    $("tonow").hidden = seen || (follow && !away);
+  }
+  const resume = () => { away = false; };
+  const reveal = () => { resume(); if (at) goto(at); $("tonow").hidden = true; };
+  const mode = on => { follow = on; $("follow").setAttribute("aria-pressed", on); };
+  mode(follow); $("tonow").onclick = reveal;
+  $("follow").onclick = () => { mode(!follow); store.set("follow", follow ? "1" : "0"); resume(); track(!player.audio.paused); toast(follow ? "自動スクロールをオンにしました" : "自動スクロールをオフにしました"); };
+  for (const t of ["wheel", "touchmove"]) addEventListener(t, e => { if (!e.target.closest?.("#dock, dialog")) hand = performance.now(); }, { passive: true });
+  addEventListener("keydown", e => { if (["PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"].includes(e.key) && !e.target.closest?.("#dock, dialog, select, input")) hand = performance.now(); });
+  addEventListener("pointerdown", e => { if (e.target === document.documentElement) hand = performance.now() + 4000; }); // スクロールバーをつかんだとき
+  addEventListener("scroll", () => { const t = performance.now(); if (t - hand > 400) return; hand = Math.max(hand, t); if (!at || player.audio.paused) return; away = !visible(at); track(true); }, { passive: true }); // 指を離したあとの惰性も含める
+  function now(t, playing) {
+    const ss = drafts.length ? drafts : state.ss, es = drafts.length ? drafts.map(d => d.e) : spans; let a = 0, b = ss.length; while (a < b) { const m = (a + b) >> 1; ss[m].start <= t + 0.02 ? (a = m + 1) : (b = m); }
+    const i = t > 0 && a && t < Math.min(ss[a - 1].end + 1, ss[a]?.start ?? Infinity) ? a - 1 : -1;
+    if (i !== current) { es[current]?.classList.remove("now"); es[i]?.classList.add("now"); current = i; }
+    at = t > 0 && a ? es[a - 1] : null; if (at) part = Math.min(1, (t - ss[a - 1].start) / Math.max(0.1, ss[a - 1].end - ss[a - 1].start)); track(playing);
   }
 
   /* ---- 編集 ---- */
@@ -128,9 +148,9 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
   const timeAt = (s, at) => { let n = 0; for (const w of s.words) { if (w.space && n) n++; if (n + w.text.length > at) return w.start; n += w.text.length; } return s.start; };
 
   return {
-    render, draft, finish, now, picked, hideSel, focus, clear: () => { finish(); spans = []; drafts = []; current = -1; out.replaceChildren(); },
+    render, draft, finish, now, picked, hideSel, focus, clear: () => { finish(); spans = []; drafts = []; current = -1; at = null; away = false; $("tonow").hidden = true; out.replaceChildren(); },
     /** 再生中の文を画面に出す */
-    reveal: () => (drafts.length ? drafts.find(d => d.e.classList.contains("now"))?.e : spans[current])?.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" }),
+    reveal, resume, following: () => follow && !away && !!at && !player.audio.paused,
     get editing() { return !!editing; },
     /** 置き換える所を本文に色で示す。find(text) は [{start, end}]。@returns 件数 */
     mark(find) {

@@ -108,7 +108,7 @@ export function createDict({ state, change, editor, download }) {
   const typed = () => { turn++; const text = $("bulktext").value; src = text.trim() ? { ...src, text, kept: false, sep: text.includes('"') ? src?.sep : undefined } : null; check(); };
   $("bulktext").oninput = typed;
   $("bulkswap").onclick = () => { src.swap = !src.swap; check(); }; $("bulkhead1").onchange = () => { src.head = $("bulkhead1").checked; check(); }; $("bulkwipe").onchange = () => { src.wipe = $("bulkwipe").checked ? src.key : ""; check(); };
-  $("bulkstop").onclick = () => { restart(); $("bulkfile").focus(); }; $("dict").addEventListener("close", e => { if (e.target === $("dict")) restart(); });
+  $("bulkstop").onclick = () => { restart(); $("bulkfile").focus(); }; $("dict").addEventListener("close", e => { if (e.target === $("dict") && !$("dict").open) restart(); }); // すぐ開き直したときに、新しく選んだものまで消さない
   $("bulkgo").onclick = () => {
     if (sync()) return void toast("別のタブで辞書が変わりました。内容を確かめて、もう一度押してください。"); if (!src?.fresh.length) return;
     const { fresh, bad, as } = src; restart(); $("dictfind").value = ""; const r = add(fresh);

@@ -12,7 +12,7 @@ export function peaksOf(pcm, n = Math.min(BUCKETS, Math.max(1, Math.floor(pcm.le
   return out;
 }
 
-export function createPlayer({ onTime, onClock, onFail }) {
+export function createPlayer({ onTime, onClock, onFail, onMove }) {
   const audio = $("player"), wave = $("wave"), canvas = wave.firstElementChild, ctx = canvas.getContext("2d");
   let peaks = null, ss = [], duration = 0, url = null, queued = false, dragging = false, until = Infinity, back = null; // until: ここまで来たら止める。back: 止めたあと戻る位置
 
@@ -35,10 +35,10 @@ export function createPlayer({ onTime, onClock, onFail }) {
   function tick() {
     const t = audio.currentTime; if (t >= until) { until = Infinity; audio.pause(); if (back !== null) { audio.currentTime = back; back = null; } } $("now").textContent = clock(t); $("len").textContent = clock(duration);
     wave.setAttribute("aria-valuemax", Math.floor(duration)); wave.setAttribute("aria-valuenow", Math.floor(t)); wave.setAttribute("aria-valuetext", `${clock(t)} / ${clock(duration)}`);
-    redraw(); onTime(t, !audio.paused);
+    redraw(); onTime(t, !audio.paused && until === Infinity); // 声や選んだ所だけを聞くときは、本文を追いかけない
   }
-  const seek = t => { if (!url) return; until = Infinity; back = null; audio.currentTime = Math.max(0, Math.min(duration, t)); tick(); };
-  const play = (t, end = Infinity) => { if (!url) return; until = Infinity; if (t !== undefined) seek(t); until = end; audio.play().catch(e => e.name === "AbortError" || console.warn(e)); };
+  const jump = (t, end = Infinity) => { if (!url) return; until = end; back = null; audio.currentTime = Math.max(0, Math.min(duration, t)); onMove(); tick(); }, seek = t => jump(t);
+  const play = (t, end = Infinity) => { if (!url) return; t !== undefined ? jump(t, end) : (until = end); onMove(); audio.play().catch(e => e.name === "AbortError" || console.warn(e)); };
   const toggle = () => (audio.paused ? play() : audio.pause());
 
   const none = $("noaudio").firstElementChild, missing = none.textContent;

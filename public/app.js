@@ -96,13 +96,15 @@ async function leave(ask) {
 }
 
 /* ---- 部品 ---- */
-const player = createPlayer({ onTime: (t, on) => editor.now(t, on), onClock: () => editor.reveal(), onFail: () => { if (busy) { dock(false); return; } settle(); if (attached) file = null; editor.render(); people(); } });
+const player = createPlayer({ onTime: (t, on) => editor.now(t, on), onClock: () => editor.reveal(), onMove: () => editor.resume(), onFail: () => { if (busy) { dock(false); return; } settle(); if (attached) file = null; editor.render(); people(); } });
 const editor = createEditor({ state, name, change, player, openFix: (...a) => dict.openFix(...a), learn: (a, b) => dict.offer(suggest(a, b)) });
 const dict = createDict({ state, change, editor, download: (text, f) => save(text, f, "text/csv") });
 const people_ = () => [...new Set(state.ss.map(s => s.speaker))].filter(k => k >= 0).sort((a, b) => a - b).map(name);
 createExport({ state, name, people: people_, editor });
 
 /** 再生バーを出す。文字起こしの間も、待ちながら聞ける */
+// 読み進めても、進み具合だけは画面の上に残す
+new ResizeObserver(() => $("work").style.setProperty("--lift", `${$("work").getBoundingClientRect().top - $("bar").getBoundingClientRect().top + 10}px`)).observe($("work"));
 const dock = on => { $("dock").hidden = !on; $("waitplay").hidden = !on; };
 
 /* ---- 結果の画面 ---- */
@@ -199,7 +201,7 @@ async function transcribe(f) {
 function take() { state.ss = dict.apply(sentences(raw)); raw = []; keep(); }
 function finished() { if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); // 履歴やモデルを勝手に消されにくくする(Firefox は確認を出すので頼まない)
   if (!player.ready) player.open(file); // 待つ間に聞いていれば、そのまま続ける
-  show(); scrollTo(0, 0); $("result").focus({ preventScroll: true }); }
+  const on = editor.following(); show(); on ? editor.reveal() : scrollTo(0, 0); $("result").focus({ preventScroll: true }); } // 聞きながら追っていたら、続きの所を見せる
 /** 途中で終わったとき、そこまでを編集・書き出しできる結果として残す */
 function partial() { if (raw.length) { take(); state.title += "（途中まで）"; } finished(); }
 
@@ -302,8 +304,9 @@ const opts = async () => {
   const on = $("diarize").checked, me = ++asked; $("countbox").hidden = !on; const [a, d] = await Promise.all([modelSize(ASR), modelSize(DIAR)]).catch(() => []); if (me !== asked) return; const n = on ? a + d : a;
   $("size").textContent = n ? `初回は約${mb(n)} MBをダウンロードします` : n === 0 ? "準備ができています。すぐに始められます" : "";
 };
-$("diarize").onchange = () => { store.set("diarize", $("diarize").checked ? "1" : "0"); opts(); };
-(async () => { const last = store.get("diarize"); $("diarize").checked = last ? last === "1" : (await hasModel("diar").catch(() => false)); opts(); })();
+let touched = false; $("diarize").onchange = () => { touched = true; store.set("diarize", $("diarize").checked ? "1" : "0"); opts(); };
+(async () => { const pick = () => store.get("diarize"); if (pick()) { $("diarize").checked = pick() === "1"; return opts(); }
+  const has = await hasModel("diar").catch(() => false); if (!touched) { $("diarize").checked = has; opts(); } })(); // 調べている間に自分で選んだら、それを優先する
 $("recount").append(...[...$("count").options].map(o => o.cloneNode(true))); 
 const narrow = matchMedia("(max-width: 900px)"); $("side").open = !narrow.matches; narrow.addEventListener("change", () => { $("side").open = !narrow.matches; });
 restore().then(recent); $("stuck").remove();
