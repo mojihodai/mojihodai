@@ -58,8 +58,6 @@ main { flex: 1; } footer { display: flex; flex-wrap: wrap; gap: 4px 20px; paddin
 
 /* 最初の画面。「文字起こし」を画面の幅いっぱいに置く */
 #start { max-width: 640px; margin: 0 auto; padding-top: 28px; }
-#openintro { display: flex; margin: 4px auto -8px; gap: 4px; color: var(--main); font-weight: 600; }
-#openintro .i { border-radius: 50%; background: var(--soft); }
 .lead { margin-bottom: 24px; text-align: center; } .lead h1 { font-size: clamp(17px, 5.6vw, 32px); line-height: 1.3; } .lead h1 > * { display: block; } .lead strong { margin-top: 2px; color: var(--main); font-size: clamp(48px, 17.6vw, 104px); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; white-space: nowrap; } .lead p { margin-top: 10px; font-size: 16px; line-height: 1.6; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 #who { margin-top: 14px; border-top: 1px solid var(--line); } #panel { padding: 20px 20px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); } #countbox { padding-top: 0; } #countbox > span { padding-left: 38px; } #panel .hint { color: var(--sub); font-size: 13px; line-height: 1.6; } #size { margin-top: 10px; text-align: center; } #size:empty { display: none; }
 #drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 28px 16px 24px; border: 1.5px dashed var(--edge); border-radius: 10px; text-align: center; cursor: pointer; }
@@ -70,6 +68,20 @@ main { flex: 1; } footer { display: flex; flex-wrap: wrap; gap: 4px 20px; paddin
 #why { margin-top: 56px; } #why h2, #recent h2 { font-size: 20px; } #flow { margin-top: 14px; padding: 22px 16px 14px; border: 2px solid var(--main); border-radius: 14px; text-align: center; } #flow ol { display: grid; grid-template-columns: repeat(3, 1fr); } #flow li { position: relative; display: grid; justify-items: center; gap: 6px; font-size: 14px; font-weight: 600; line-height: 1.5; } #flow .i { width: 44px; height: 44px; stroke-width: 1.3; color: var(--main); } #flow li + li::before { content: ""; position: absolute; top: 17px; left: -5px; width: 9px; height: 9px; border: solid var(--sub); border-width: 2px 2px 0 0; rotate: 45deg; } #flow p { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 600; }
 #flow + p { margin-top: 12px; }
 #why a, #faq a { color: var(--main); }
+#introguide { margin-top: 48px; } #introguide h2 { margin-bottom: 12px; font-size: 20px; }
+#openintro { display: flex; width: 100%; padding: 10px; gap: 20px; justify-content: flex-start; border-radius: 14px; border-color: var(--line); text-align: left; white-space: normal; }
+#openintro .caption { display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
+.thumb { display: grid; place-items: center; position: relative; width: 224px; border-radius: 8px; overflow: hidden; background: var(--soft); }
+.thumb img { display: block; width: 100%; height: auto; opacity: .92; }
+.thumb .i { position: absolute; width: 22%; height: auto; aspect-ratio: 1; border-radius: 50%; color: white; background: #123c34; box-shadow: 0 2px 8px rgb(0 0 0 / .24); }
+.thumb span { position: absolute; right: 6px; bottom: 5px; padding: 0 5px; border-radius: 4px; background: rgb(0 0 0 / .8); color: white; font: 600 12px/1.5 var(--text); }
+@media (hover: hover) { #openintro:not(:disabled):hover { border-color: var(--main); } #openintro:not(:disabled):hover .i { background: #0b5f52; } }
+@media (prefers-color-scheme: dark) { .thumb img { opacity: .8; } }
+@media (max-width: 500px) {
+  #openintro { flex-direction: column; gap: 8px; }
+  .thumb, #openintro .caption { width: 100%; max-width: 336px; }
+  #openintro .caption { flex-flow: row wrap; align-items: center; justify-content: space-between; }
+}
 #faq { margin-top: 48px; } #faq h2 { margin-bottom: 10px; font-size: 20px; } #faq details { border-top: 1px solid var(--line); } #faq details:last-child { border-bottom: 1px solid var(--line); } #faq summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; padding: 10px 2px; font-size: 16px; font-weight: 600; line-height: 1.5; list-style: none; } #faq summary::-webkit-details-marker { display: none; } #faq summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 0 6px 5px; border: solid var(--main); border-width: 0 2px 2px 0; rotate: 45deg; } #faq [open] summary::after { rotate: 225deg; margin-bottom: -5px; } #faq p { padding: 0 34px 18px 2px; line-height: 1.8; }
 #recent { margin-top: 40px; } #recentlist { margin: 4px 0 8px; border-top: 1px solid var(--line); } #recentlist li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
 .open { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 0; padding: 10px 8px; border-color: transparent; background: none; border-radius: 0; text-align: left; white-space: normal; } .open strong { max-width: 100%; font-weight: 600; overflow-wrap: anywhere; }

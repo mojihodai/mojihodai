@@ -3,8 +3,8 @@
 もじほうだい  Apache-2.0（LICENSE.txt）
 Copyright 2026 The Mojihodai Authors
 
-紹介動画（media/intro.mp4）は、ポッドキャスト出演者の声や画面を含むため、Apache-2.0 の対象外です。
-ナレーションには AI 音声を使っています。配布用ソース（source.tar.gz）には動画を含めていません。
+ポッドキャスト出演者の声や画面を含む紹介動画（media/intro.mp4）と、そのサムネイル（media/intro.png）は Apache-2.0 の対象外です。
+ナレーションには AI 音声を使っています。配布用ソース（source.tar.gz）にはどちらも含めていません。
 
 次のものを含みます。それぞれのライセンスに従ってください。
 

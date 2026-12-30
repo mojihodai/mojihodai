@@ -4,17 +4,18 @@ import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
 
 export const archive = "public/source.tar.gz";
+export const introFiles = ["public/media/intro.mp4", "public/media/intro.png"];
 const note = `モデルの断片は同じサイトの /data/ にあります。
 public/lib/assets.js にある各 path のファイルを public/data/ に置いてください。
 node tools/pack.mjs --unpack で断片を検証し、元のファイルを models/ に復元できます。
-紹介動画（public/media/intro.mp4）は Apache-2.0 の対象外のため、このアーカイブには含めていません。
+紹介動画とサムネイル（${introFiles.join("、")}）は Apache-2.0 の対象外のため、このアーカイブには含めていません。
 npm start で起動できます。詳しくは README.md をお読みください。
 `;
 
 async function collect(dir, paths) {
   for (const item of await readdir(dir, { withFileTypes: true })) {
     const path = dir + "/" + item.name;
-    if (item.name.startsWith(".") || ["node_modules", "target"].includes(item.name) || ["public/data", "public/media/intro.mp4", archive].includes(path)) continue;
+    if (item.name.startsWith(".") || ["node_modules", "target"].includes(item.name) || ["public/data", ...introFiles, archive].includes(path)) continue;
     if (item.isDirectory()) await collect(path, paths);
     else if (item.isFile()) paths.push(path);
     else throw new Error("通常ファイルではありません " + path);

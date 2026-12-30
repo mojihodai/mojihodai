@@ -99,4 +99,4 @@ Copyright 2026 The Mojihodai Authors
 
 [Apache License 2.0](LICENSE) です。使っているモデルとライブラリには、それぞれのライセンスがあります。一覧は [public/THIRD_PARTY.txt](public/THIRD_PARTY.txt) をご覧ください。再配布するときは、このファイルと `public/vendor/` にある表示のファイルも一緒に渡してください。
 
-紹介動画（`public/media/intro.mp4`）は、ポッドキャスト出演者の声や画面を含むため、Apache-2.0 の対象外です。ナレーションには AI 音声を使っています。配布用ソース（`public/source.tar.gz`）には動画を含めていません。
+ポッドキャスト出演者の声や画面を含む紹介動画（`public/media/intro.mp4`）と、そのサムネイル（`public/media/intro.png`）は Apache-2.0 の対象外です。ナレーションには AI 音声を使っています。配布用ソース（`public/source.tar.gz`）にはどちらも含めていません。

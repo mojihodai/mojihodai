@@ -3,6 +3,10 @@ import { $ } from "./dom.js";
 export function setupIntro(audio) {
   const button = $("openintro"), dialog = $("intro"), video = dialog.querySelector("video");
   const note = $("intronote"), retry = $("introretry");
+  // 配布用ソースには動画とサムネイルを同梱しない。
+  const thumb = button.querySelector("img");
+  thumb.onerror = () => { $("introguide").hidden = true; };
+  if (thumb.complete && !thumb.naturalWidth) thumb.onerror();
   let request = null, url = null;
 
   function reset() {

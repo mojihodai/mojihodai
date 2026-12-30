@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { files, verify } from "./pack.mjs";
-import { archive, source } from "./source.mjs";
+import { archive, introFiles, source } from "./source.mjs";
 import { parseHeaders } from "../serve.mjs";
 
 const fail = reason => { throw new Error(reason); };
@@ -20,6 +20,9 @@ async function config() {
   const headers = parseHeaders(text), h = headers("/");
   if (!h["content-security-policy"]?.split(";").some(s => s.trim() === "connect-src 'self' blob: data:")) fail("外部通信を防ぐ CSP を確認してください");
   if (headers("/data/test.bin")["cache-control"] !== "public, max-age=31536000, immutable") fail("断片のキャッシュ設定が違います");
+  for (const path of introFiles) {
+    if (headers(path.slice("public".length))["cache-control"] !== "public, max-age=3600, must-revalidate") fail("紹介動画のキャッシュ設定が違います " + path);
+  }
 }
 
 async function inspect(dir) {
@@ -44,7 +47,7 @@ try {
   await config();
   const count = await inspect("public");
   if (count > 20000) fail("20,000 ファイルを超えています");
-  for (const f of ["LICENSE", "public/LICENSE.txt", "public/THIRD_PARTY.txt", "public/vendor/runtime-notices.txt", "public/index.html", "public/404.html", "public/app.js", "engine/src/lib.rs", "engine/web/build.sh", "test", archive]) {
+  for (const f of ["LICENSE", "public/LICENSE.txt", "public/THIRD_PARTY.txt", "public/vendor/runtime-notices.txt", "public/index.html", "public/404.html", "public/app.js", ...introFiles, "engine/src/lib.rs", "engine/web/build.sh", "test", archive]) {
     if (!await stat(f).then(s => s.size > 0, () => false)) fail("必要なファイルがありません " + f);
   }
   for (const f of ["public/LICENSE.txt", "engine/LICENSE"]) if (await read(f) !== await read("LICENSE")) fail("ライセンスの全文が LICENSE と違います " + f);

@@ -68,7 +68,6 @@
     <div class="lead">
       <h1><span>ブラウザだけで無料・無制限の</span><strong>文字起こし</strong></h1>
       <p>音声も文章も外部に送らないから<wbr>安心</p>
-      <button type="button" id="openintro" class="quiet small" aria-haspopup="dialog" disabled><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>59秒でわかる、もじほうだい</button>
     </div>
     <form id="panel" autocomplete="off">
       <label id="drop" for="file">
@@ -100,6 +99,17 @@
         <p>ここまで全部、あなたの端末の中</p>
       </div>
       <p class="sub"><a href="about.html">プライバシーについて、くわしく</a></p>
+    </section>
+    <section id="introguide" aria-labelledby="introtitle">
+      <h2 id="introtitle">動画で見る</h2>
+      <button type="button" id="openintro" aria-haspopup="dialog" disabled>
+        <span class="thumb" aria-hidden="true">
+          <img src="media/intro.png" alt="" width="672" height="378" loading="lazy">
+          <svg class="i"><use href="#i-play"/></svg>
+          <span>0:59</span>
+        </span>
+        <span class="caption"><strong>もじほうだいの使い方</strong><span class="vh">の動画を再生（59秒）</span><span class="sub">音が出ます</span></span>
+      </button>
     </section>
     <section id="faq" aria-labelledby="faqhead">
       <h2 id="faqhead">よくある質問</h2>

@@ -69,6 +69,11 @@ test("ローカル配信は分離ヘッダー、断片のキャッシュ、404 �
   assert.equal(intro.headers.get("content-type"), "video/mp4");
   assert.equal(intro.headers.get("cache-control"), "public, max-age=3600, must-revalidate");
   assert.ok(+intro.headers.get("content-length") > 0 && +intro.headers.get("content-length") <= 4_000_000);
+  const thumb = await get("/media/intro.png");
+  assert.equal(thumb.status, 200);
+  assert.equal(thumb.headers.get("content-type"), "image/png");
+  assert.equal(thumb.headers.get("cache-control"), "public, max-age=3600, must-revalidate");
+  assert.ok(+thumb.headers.get("content-length") > 0 && +thumb.headers.get("content-length") <= 60_000);
   const part = await get("/data/" + (await readdir("public/data"))[0]);
   assert.equal(part.status, 200); assert.equal(part.headers.get("cache-control"), "public, max-age=31536000, immutable");
   const missing = await get("/..%2fpackage.json");
@@ -76,6 +81,8 @@ test("ローカル配信は分離ヘッダー、断片のキャッシュ、404 �
   assert.equal((await get("/_headers")).status, 404);
 });
 
-test("配布用ソースに紹介動画を含めない", async () => {
-  assert.ok(!(await source()).includes("public/media/intro.mp4\0"));
+test("配布用ソースに紹介動画とサムネイルを含めない", async () => {
+  const data = await source();
+  assert.ok(!data.includes("public/media/intro.mp4\0"));
+  assert.ok(!data.includes("public/media/intro.png\0"));
 });
