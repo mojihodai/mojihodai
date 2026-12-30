@@ -54,7 +54,8 @@ test("ローカル配信は分離ヘッダー、断片のキャッシュ、404 �
   await new Promise(ok => s.listen(0, "127.0.0.1", ok)); t.after(() => s.close());
   const get = path => fetch("http://127.0.0.1:" + s.address().port + path, { method: "HEAD" });
   const page = await get("/");
-  assert.equal(page.status, 200); assert.equal(page.headers.get("cache-control"), "no-cache");
+  assert.equal(page.status, 200); assert.equal(page.headers.get("cache-control"), "public, max-age=0, must-revalidate, no-transform");
+  assert.equal((await get("/app.js")).headers.get("cache-control"), "no-cache");
   assert.equal(page.headers.get("cross-origin-opener-policy"), "same-origin");
   assert.equal(page.headers.get("cross-origin-embedder-policy"), "require-corp");
   const part = await get("/data/" + (await readdir("public/data"))[0]);

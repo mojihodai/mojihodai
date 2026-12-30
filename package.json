@@ -1,6 +1,6 @@
 {
   "name": "mojihodai",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "音声を外に送らない、ブラウザ内の日本語文字起こし",
   "homepage": "https://mojihodai.com",

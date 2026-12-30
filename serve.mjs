@@ -22,7 +22,7 @@ export function parseHeaders(text) {
     }
   }
   return path => {
-    const out = new Map([["cache-control", "no-cache"]]);
+    const out = new Map();
     for (const rule of rules) {
       const match = rule.pattern.exec(path);
       if (!match) continue;
@@ -31,6 +31,7 @@ export function parseHeaders(text) {
         else out.set(key, (out.has(key) ? out.get(key) + ", " : "") + value.replaceAll(":splat", () => match[1] || ""));
       }
     }
+    if (!out.has("cache-control")) out.set("cache-control", "no-cache");
     return Object.fromEntries(out);
   };
 }

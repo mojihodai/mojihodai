@@ -32,8 +32,8 @@ async function inspect(dir) {
     if ((await stat(path)).size > 25 * 1024 ** 2) fail("25 MiB を超えています " + path);
     count++;
     if (/\.(?:m?js|html|css|svg)$/i.test(path)) {
-      // ライセンスやエラー文中の参考リンク、SVG の名前空間、ソースコードへのリンク、このサイト自身の URL は通信先ではない。
-      const code = (await read(path)).replaceAll("http://www.w3.org/2000/svg", "").replaceAll('<a href="https://github.com/mojihodai/mojihodai" ', "<a ").replaceAll(/(?:content|href)="https:\/\/mojihodai\.com\/[a-z.]*">/g, ">");
+      // ライセンスやエラー文中の参考リンク、SVG の名前空間、ソースコードと作者へのリンク、このサイト自身の URL は通信先ではない。
+      const code = (await read(path)).replaceAll("http://www.w3.org/2000/svg", "").replaceAll('<a href="https://github.com/mojihodai/mojihodai" ', "<a ").replaceAll('<a href="https://x.com/ouchi" ', "<a ").replaceAll(/(?:content|href)="https:\/\/mojihodai\.com\/[a-z.]*">/g, ">");
       if (/["'`(=]\s*(?:https?:|wss?:)?\/\/[\w[]/i.test(code)) fail("外部 URL への通信を確認してください " + path);
     }
   }
