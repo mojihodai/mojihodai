@@ -86,8 +86,8 @@ function shorten(text, bytes) {
   return out.replace(/[.\s]+$/, "");
 }
 
-export function fileName(title, ext, early = false) {
-  const mark = early ? "（話者分け前）" : "";
+export function fileName(title, ext, early = false, split = false) {
+  const mark = early ? (split ? "（分け直し前）" : "（話者分け前）") : "";
   const ending = shorten(cleanName(ext), 239 - encoder.encode(mark).length);
   const suffix = mark + (ending ? "." + ending : "");
   const limit = 255 - encoder.encode(suffix).length;

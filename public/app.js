@@ -14,6 +14,12 @@ import { createPlayer, peaksOf } from "./ui/player.js";
 import { createDict } from "./ui/dict.js";
 import { createExport, save } from "./ui/export.js";
 
+if (!globalThis.DecompressionStream || !globalThis.WebAssembly || !globalThis.Worker || !globalThis.ResizeObserver ||
+    !Array.prototype.with || !Array.prototype.toSpliced || !Array.prototype.toSorted || !Array.prototype.at ||
+    !$("fix").showPopover || !$("fix").hidePopover || !$("export").showModal || !$("export").close || !("inert" in HTMLElement.prototype)) {
+  throw Object.assign(new Error("未対応のブラウザです"), { unsupported: true });
+}
+
 const TITLE = document.title;
 const ASR = ["asr", "vad"], DIAR = ["diar", "diarGraph", "ort"]; // ダウンロードするデータ
 
@@ -44,10 +50,10 @@ change.undo = () => {
 };
 /** 知らせの「元に戻す」用。そのあとに別の変更があれば戻さない */
 change.undoIf = mark => { settle(); if (past.at(-1) === mark) change.undo(); else toast("そのあとに変更があります。上の「元に戻す」で順に戻せます。"); };
-function reset() { past.length = 0; $("undo").disabled = true; }
+function reset() { $("unsaved").hidden = true; past.length = 0; $("undo").disabled = true; }
 
 /* ---- 自動保存 ---- */
-let timer = null, unsaved = false, version = 0, trimmed = null, writing = Promise.resolve(), warned = false;
+let timer = null, unsaved = false, version = 0, trimmed = null, writing = Promise.resolve();
 const keep = () => { unsaved = true; version++; clearTimeout(timer); timer = setTimeout(flush, 300); };
 /** 保存が終わるまで待つ。失敗していれば unsaved が true のまま残る */
 function flush() { clearTimeout(timer); return (writing = writing.then(write)); }
@@ -56,8 +62,8 @@ async function write() {
   try {
     if (state.ss.length) await history.put(pack()); else await history.remove(id);
     if (trimmed !== id) { trimmed = id; trim().catch(e => console.warn(e)); } // 新しく増えた分だけ古いものを片付ける
-    if (v === version) { unsaved = false; store.remove(RESCUE + id); }
-  } catch (e) { console.warn("保存できませんでした:", e); if (!warned) { warned = true; toast("このブラウザに自動保存できません。閉じる前に書き出してください。"); } }
+    if (v === version) { unsaved = false; $("unsaved").hidden = true; store.remove(RESCUE + id); }
+  } catch (e) { console.warn("保存できませんでした:", e); if (state.id === id) $("unsaved").hidden = false; }
 }
 const newId = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
 const pack = () => { const { id, title, duration, created, ss, names, peaks, max } = state; return { id, title, duration, created, updated: Date.now(), ss, names, peaks, max }; };
@@ -66,9 +72,10 @@ const pack = () => { const { id, title, duration, created, ss, names, peaks, max
  * 1 つの文字起こしは 1 つのタブだけで開く(別々に直して片方が消えるのを防ぐ)。
  * 使っている間はロックを持ち続け、タブを閉じるとブラウザが自動で放す。取れなければ null。
  */
-const hold = (id, wait) => !navigator.locks ? Promise.resolve(() => {}) : new Promise(got => {
-  navigator.locks.request(`mojiokoshin:${id}`, wait ? { signal: AbortSignal.timeout(wait) } : { ifAvailable: true }, lock => (lock ? new Promise(free => got(free)) : got(null))).catch(() => got(null));
-});
+const hold = (id, wait) => new Promise((got, reject) => {
+  if (!navigator.locks) return got(() => {});
+  navigator.locks.request(`mojiokoshin:${id}`, wait ? { signal: AbortSignal.timeout(wait) } : { ifAvailable: true }, lock => (lock ? new Promise(free => got(free)) : got(null))).catch(reject);
+}).catch(e => e.name === "SecurityError" ? () => {} : null);
 let free = null; const own = next => { free?.(); free = next; };
 
 // ページを閉じるときは保存の完了を待てないので、すぐ書ける localStorage に退避し、次に開いたとき履歴へ移す
@@ -206,13 +213,17 @@ function finished() { if (!/firefox/i.test(navigator.userAgent)) navigator.stora
 function partial() { if (raw.length) { take(); state.title += "（途中まで）"; } finished(); }
 
 async function split(max, pcm, alive, put) {
+  await flush(); alive(); // 話者分けでページが止まっても、ここまでの文章を履歴に残す
   step("diar"); const early = !diar.result && state.ss.length > 0;
   say(early ? "話者を分けています。文字起こしは先に書き出せます" : "話者を分けています");
   if (!diar.result) {
     if (early) output.wait(pcm !== null); // 文字起こしから続けて分けるときだけ、読み込んだ音声がある
     pcm ??= await decode(file, d => put("音声を読み込んでいます", d)); alive();
-    put("話者を分ける準備をしています"); await diar.load(loading("話者分けに必要なデータ", put), alive.signal); alive(); stage.at = performance.now();
-    put("話者を分けています 0%", 0); await diar.run(pcm, d => put(`話者を分けています ${pct(d)}`, d, true)); alive();
+    put("話者を分ける準備をしています");
+    await diar.separate(pcm, loading("話者分けに必要なデータ", put), d => {
+      if (!d) stage.at = performance.now();
+      put(`話者を分けています ${pct(d)}`, d, true);
+    }, alive.signal); alive();
   }
   const { turns } = diar.turns(max), flat = sentences(state.ss.flatMap(s => s.words), turns), order = []; // 最初に話した順に番号を振る
   for (const s of flat) if (s.speaker >= 0 && !order.includes(s.speaker)) order.push(s.speaker);
@@ -306,18 +317,30 @@ const opts = async () => {
   const on = $("diarize").checked, me = ++asked; $("countbox").hidden = !on; const [a, d] = await Promise.all([modelSize(ASR), modelSize(DIAR)]).catch(() => []); if (me !== asked) return; const n = on ? a + d : a;
   $("size").textContent = n ? `初回は約${mb(n)} MBをダウンロードします` : n === 0 ? "準備ができています。すぐに始められます" : "";
 };
-let touched = false; $("diarize").onchange = () => { touched = true; store.set("diarize", $("diarize").checked ? "1" : "0"); opts(); };
-(async () => { const pick = () => store.get("diarize"); if (pick()) { $("diarize").checked = pick() === "1"; return opts(); }
-  const has = await hasModel("diar").catch(() => false); if (!touched) { $("diarize").checked = has; opts(); } })(); // 調べている間に自分で選んだら、それを優先する
+let touched = false; $("count").onchange = () => { touched = true; };
+$("diarize").onchange = () => { touched = true; store.set("diarize", $("diarize").checked ? "1" : "0"); opts(); };
+export function start({ file, on, count }) {
+  $("file").value = ""; $("count").value = count || "0";
+  const saved = store.get("diarize");
+  $("diarize").checked = on ?? (saved === "1");
+  if (on !== undefined || count) $("diarize").onchange();
+  else if (saved) opts();
+  else hasModel("diar").catch(() => false).then(has => {
+    if (!touched && !visit) $("diarize").checked = has;
+    opts();
+  });
+  restore().then(recent); $("stuck").remove();
+  if (file) transcribe(file);
+  isolate();
+}
 $("recount").append(...[...$("count").options].map(o => o.cloneNode(true))); 
 const narrow = matchMedia("(max-width: 900px)"); $("side").open = !narrow.matches; narrow.addEventListener("change", () => { $("side").open = !narrow.matches; });
-restore().then(recent); $("stuck").remove();
-if (!globalThis.DecompressionStream || !Array.prototype.with || !globalThis.WebAssembly || !globalThis.Worker) fail("このブラウザでは動きません。新しい版のChrome、Edge、Safari、Firefoxで開いてください。");
 
 // COOP/COEP を付けられない静的ホスティングでも並列計算を使えるようにする
-if (!self.crossOriginIsolated && self.isSecureContext && navigator.serviceWorker) {
+function isolate() {
+  if (self.crossOriginIsolated || !self.isSecureContext || !navigator.serviceWorker) return;
   navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => {
     let tried = true; try { tried = sessionStorage.getItem("coi") === "1"; sessionStorage.setItem("coi", "1"); } catch {}
-    if (!tried && !busy) location.reload();
+    if (!tried && !visit && !touched && navigator.userActivation?.hasBeenActive === false) location.reload();
   }).catch(e => console.warn("sw.js:", e));
 }

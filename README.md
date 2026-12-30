@@ -63,7 +63,7 @@ npm test
 | 読み込み | [mediabunny](https://github.com/Vanilagy/mediabunny) と WebCodecs で 16 kHz モノラルに変換 |
 | 区切り | 6〜12 秒ごとに、静かな所で分割 |
 | 文字起こし | [TinyASR](https://github.com/dkaraush/tinyasr) を日本語向けに変更したもの（WebAssembly） |
-| 抜けの補正 | [Silero VAD](https://github.com/snakers4/silero-vad) で声を検出し、文字がない区間を認識し直す |
+| 抜けの補正 | 認識した単語の時刻と音量から、声がありそうなのに文字がない区間を探して認識し直す |
 | 話者の分離 | [Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) の 4bit 版（ONNX Runtime Web） |
 
 | 場所 | 中身 |

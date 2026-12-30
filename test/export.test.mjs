@@ -54,6 +54,9 @@ test("話者分け前の印は題名を短くしても拡張子の手前に残�
   assert.equal(fileName(" 会議. ", ".md", true), "会議（話者分け前）.md");
   assert.equal(fileName("CON", "txt", true), "_CON（話者分け前）.txt");
   assert.equal(fileName("会議", "md", false), "会議.md");
+  assert.equal(fileName("会議", "md", true, true), "会議（分け直し前）.md");
+  const again = fileName("会議😀".repeat(200), "txt", true, true);
+  assert.ok(again.endsWith("（分け直し前）.txt") && Buffer.byteLength(again) <= 255 && again.isWellFormed());
   const n = fileName("会議😀".repeat(200), "json", true);
   assert.ok(n.endsWith("（話者分け前）.json") && Buffer.byteLength(n) <= 255 && n.isWellFormed());
   assert.ok(Buffer.byteLength(fileName("", "あ".repeat(100), true)) <= 255);

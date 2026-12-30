@@ -23,6 +23,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="app.js">
+<script src="boot.js"></script>
 </head>
 <body data-view="start">
 <noscript><p class="sub">このサイトを使うには、JavaScriptを有効にしてください。</p></noscript>
@@ -64,18 +65,18 @@
       <h1><span>ブラウザだけで無料・無制限の</span><strong>文字起こし</strong></h1>
       <p>音声も文章も外部に送らないから<wbr>安心</p>
     </div>
-    <div id="panel">
+    <form id="panel" autocomplete="off">
       <label id="drop" for="file">
         <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm,.mp4,.mov,.mkv">
         <span class="pick"><svg class="i"><use href="#i-wave"/></svg>音声・動画を選ぶ</span>
         <span class="hint"><span class="mouse">ここにドロップもできます。</span>MP3・M4A・WAV・MP4・MOVなど</span>
       </label>
-      <p id="size" class="sub"></p>
+      <p id="size" class="sub" role="status"></p>
       <div id="who">
         <label class="line"><svg class="i" aria-hidden="true"><use href="#i-people"/></svg><span><strong>話した人ごとに分ける</strong><span class="sub">あとからでも分けられます</span></span><input type="checkbox" role="switch" id="diarize"></label>
-        <label class="line" id="countbox"><span><strong>最大人数</strong></span><select id="count"><option value="0">自動</option><option value="2">2人</option><option value="3">3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option><option value="7">7人</option><option value="8">8人</option></select></label>
+        <label class="line" id="countbox" hidden><span><strong>最大人数</strong></span><select id="count"><option value="0">自動</option><option value="2">2人</option><option value="3">3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option><option value="7">7人</option><option value="8">8人</option></select></label>
       </div>
-    </div>
+    </form>
     <div id="error" role="alert" hidden><p id="errortext"></p><button type="button" id="errorclose" class="quiet icon" aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
     <button type="button" class="line" id="startdict"><svg class="i" aria-hidden="true"><use href="#i-sheet"/></svg><span><strong>人名や用語をCSVで登録</strong><span class="sub">よくある間違いを自動で直します</span></span><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
     <section id="recent" hidden aria-labelledby="recenthead">
@@ -100,7 +101,7 @@
       <details open><summary>本当に無料ですか？</summary><p>はい、すべての機能が無料です。会員登録もカードの登録もないので、請求されることはありません。文字起こしの計算にお使いの端末の力を借りるため、サーバーの費用がほとんどかかりません。</p></details>
       <details><summary>音声はどこかに送られますか？</summary><p>いいえ。音声も文章も送りません。文字起こしは、すべてお使いのブラウザの中で行います。このサイトには、音声や文章を受け取る仕組みがそもそもありません。中身を確かめられるように、<a href="https://github.com/mojihodai/mojihodai" target="_blank" rel="noopener">プログラム</a>も公開しています。広告や、見ている人を追跡する解析も入れていません。</p></details>
       <details><summary>できた文章は、どこに残りますか？</summary><p>お使いのブラウザの中に、新しいものから30件まで残ります。運営者も見ることはできません。「最近の文字起こし」からいつでも消せます。音声は残しません。ブラウザのデータを消すと一緒に消えるので、大事なものは書き出しておいてください。</p></details>
-      <details><summary>会議や取材など、仕事でも使えますか？</summary><p>はい、自由にお使いください。できた文章も自由に使えます。録音するときは、話している人の了解と、勤め先のルールをご確認ください。</p></details>
+      <details><summary>会議や取材など、仕事でも使えますか？</summary><p>はい、自由にお使いください。商用利用も制限していません。録音するときは、話している人の了解と、勤め先のルールをご確認ください。</p></details>
       <details><summary>どのくらい長い録音まで使えますか？</summary><p>時間や回数の制限はありません。ただし、扱える長さは端末の性能によります。長い録音は、パソコンをおすすめします。</p></details>
       <details><summary>どのくらい時間がかかりますか？</summary><p>計算はすべてお使いの端末で行うので、かかる時間は端末の性能で変わります。スマホで50分の音声を文字起こしするのに、話者分けを含めず12〜13分かかった例があります。文字起こしが終われば、話者分けを待つ間に文章を先に書き出せます。</p></details>
       <details><summary>正しく文字になりますか？</summary><p>はっきり話している録音ほど、正しく文字になります。自動なので、間違いは含まれます。音声を聞きながら直せて、よく出る名前や用語は、登録しておくと自動で直ります。</p></details>
@@ -127,6 +128,7 @@
     <div id="tools">
       <div class="name"><input id="title" aria-label="題名" maxlength="120" spellcheck="false" autocomplete="off"><p id="facts" class="sub"></p></div>
       <div class="acts">
+        <p id="unsaved" class="sub" role="alert" hidden>自動保存できません。書き出してください。</p>
         <button type="button" id="undo" class="quiet icon" aria-label="元に戻す" title="元に戻す" disabled><svg class="i"><use href="#i-undo"/></svg></button>
         <button type="button" id="openfix"><svg class="i"><use href="#i-swap"/></svg>置き換え</button>
         <button type="button" id="copy"><svg class="i"><use href="#i-copy"/></svg>コピー</button>
@@ -227,7 +229,7 @@
         <label class="line"><span>話者の名前</span><input type="checkbox" role="switch" id="exnames" checked></label>
       </fieldset>
     </div>
-    <div class="view"><span id="exname" class="sub"></span><pre id="preview" tabindex="0" aria-label="プレビュー"></pre></div>
+    <div class="view"><span id="exname" class="sub"></span><pre id="preview" tabindex="0" aria-label="プレビュー"></pre><label id="manual" hidden>コピーできません。全文を手動でコピーしてください。<textarea id="fulltext" readonly></textarea></label></div>
   </div>
   <div class="foot"><button type="button" id="excopy"><svg class="i"><use href="#i-copy"/></svg>コピー</button><button type="button" id="exsave" class="main"><svg class="i"><use href="#i-save"/></svg>ファイルに保存</button></div>
 </dialog>
@@ -242,6 +244,5 @@
   <a href="THIRD_PARTY.txt">使用しているモデルとライブラリ</a>
   <a href="https://x.com/ouchi" target="_blank" rel="noopener">作った人 @ouchi</a>
 </footer>
-<script src="boot.js"></script>
 </body>
 </html>

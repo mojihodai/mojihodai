@@ -100,6 +100,7 @@ async function whole(file) {
 }
 
 export async function decode(file, onProgress = () => {}) {
+  if (!file.size) throw new Error("ファイルが空です。");
   let pcm = null;
   try { pcm = await stream(file, onProgress); } catch (e) { if (e.final || e.aborted) throw e; console.warn("逐次デコード不可。一括デコードに切り替えます:", e); }
   if (!pcm) { onProgress(null); try { pcm = await whole(file); } catch { throw new Error("この形式の音声は、このブラウザでは読み込めません。MP3・M4A・WAVに変換してお試しください。"); } }

@@ -19,7 +19,7 @@ export function save(text, file, type = "text/plain") {
 export function createExport({ state, name, people, editor }) {
   let waiting = null; // 話者分けを待つ間だけ。履歴や「元に戻す」には残さない
   const early = () => !!waiting && !state.names.length;
-  const filename = () => fileName(state.title, kind, early());
+  const filename = () => fileName(state.title, kind, !!waiting, state.names.length > 0);
   let kind = FORMATS.some(f => f[0] === store.get("format")) ? store.get("format") : "md";
   const want = { extimes: store.get("extimes") !== "0", exnames: store.get("exnames") !== "0" }; // 選べない形式を見ても、選んだ内容は覚えておく
   const label = k => FORMATS.find(f => f[0] === k)[1];
@@ -35,9 +35,18 @@ export function createExport({ state, name, people, editor }) {
       if (ss !== state.ss || run !== waiting) return;
       if (run) run.used = true;
       toast(`${label(k)}でコピーしました`);
-    } catch (e) { console.warn(e); if (ss === state.ss && run === waiting) toast("コピーできませんでした。「書き出す」からファイルに保存してください。"); }
+    } catch (e) {
+      console.warn(e); if (ss !== state.ss || run !== waiting) return;
+      if ($("export").open) { if (kind === k) manual(); }
+      else toast("コピーできませんでした。", ["全文を表示", () => { open(); manual(); }]);
+    }
+  }
+  function manual() {
+    $("preview").hidden = true; $("manual").hidden = false;
+    const t = $("fulltext"); t.value = make(kind); t.focus(); t.select(); t.scrollIntoView({ block: "nearest" });
   }
   function show() {
+    $("fulltext").value = ""; $("manual").hidden = true; $("preview").hidden = false;
     const timed = !!FORMATS.find(f => f[0] === kind)[3].times; const some = state.names.length > 0;
     $("extimes").disabled = !timed; $("extimes").checked = !timed || want.extimes; $("extimes").previousElementSibling.textContent = timed ? "時刻" : "時刻（必ず入ります）";
     $("exnames").disabled = !some; $("exnames").checked = some && want.exnames; $("exnames").previousElementSibling.textContent = some ? "話者の名前" : early() ? "話者の名前（分けている途中）" : "話者の名前（分けていません）"; const text = make(kind).replace(/^\ufeff/, "");
@@ -46,10 +55,15 @@ export function createExport({ state, name, people, editor }) {
   const pickOne = k => { kind = k; store.set("format", k); show(); };
   $("formats").append(...FORMATS.map(([k, title, hint]) => el("label", { className: "format" }, el("input", { type: "radio", name: "format", value: k, checked: k === kind, onchange: () => pickOne(k) }), el("strong", { textContent: title }), el("span", { className: "sub", textContent: hint }))));
   for (const id of ["extimes", "exnames"]) $(id).onchange = () => { want[id] = $(id).checked; store.set(id, want[id] ? "1" : "0"); show(); };
-  const open = () => { editor.finish(); editor.hideSel(); $("exnotice").textContent = ""; show(); $("export").showModal(); };
+  let fromWork = false;
+  $("export").onclose = () => {
+    $("fulltext").value = "";
+    if (fromWork && $("early").hidden && !$("export").open) $("openexport").focus();
+  };
+  const open = () => { fromWork = !!waiting; editor.finish(); editor.hideSel(); $("exnotice").textContent = ""; show(); $("export").showModal(); };
   $("openexport").onclick = $("earlyexport").onclick = open;
   $("copy").onclick = $("earlycopy").onclick = () => copy(kind === "txt" ? "txt" : "md"); $("excopy").onclick = () => copy(kind);
-  $("exsave").onclick = () => { save(make(kind), filename(), MIME[kind]); if (waiting) waiting.used = true; $("export").close(); toast("ファイルに保存しました"); };
+  $("exsave").onclick = () => { save(make(kind), filename(), MIME[kind]); if (waiting) waiting.used = true; $("export").close(); toast("ダウンロードを始めました"); };
 
   function offer(run) { run.ready = null; toast("話者分けが終わりました", ["完成版を書き出す", open]); }
   return {
