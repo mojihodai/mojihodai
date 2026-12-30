@@ -39,7 +39,7 @@ export async function source() {
   const blocks = [];
   for (const path of paths.sort()) {
     const b = path === "SOURCE-NOTE.txt" ? Buffer.from(note) : await readFile(path);
-    // ORT の /home/web_user は仮想環境の既定値。
+    // web_user は ORT の仮想環境の既定値なので除く。
     if (/(?:\/(?:Users|private\/tmp)\/|\/home\/(?!web_user")|[A-Z]:\\Users\\)/i.test(b.toString("latin1"))) throw new Error("個人のパスを確認してください " + path);
     blocks.push(header(path, b.length), b, Buffer.alloc((512 - b.length % 512) % 512));
   }
