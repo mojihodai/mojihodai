@@ -59,6 +59,10 @@ test("ローカル配信は分離ヘッダー、断片のキャッシュ、404 �
   assert.match((await get("/none")).headers.get("cache-control"), /no-transform/);
   assert.equal(page.headers.get("cross-origin-opener-policy"), "same-origin");
   assert.equal(page.headers.get("cross-origin-embedder-policy"), "require-corp");
+  const image = await get("/ogp.png");
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get("cache-control"), "public, max-age=0, must-revalidate");
+  assert.equal(image.headers.get("cross-origin-resource-policy"), "cross-origin");
   const part = await get("/data/" + (await readdir("public/data"))[0]);
   assert.equal(part.status, 200); assert.equal(part.headers.get("cache-control"), "public, max-age=31536000, immutable");
   const missing = await get("/..%2fpackage.json");

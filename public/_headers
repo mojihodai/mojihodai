@@ -33,5 +33,7 @@
 
 # SNS などで共有したときの画像
 /ogp.png
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
   ! Cross-Origin-Resource-Policy
   Cross-Origin-Resource-Policy: cross-origin
