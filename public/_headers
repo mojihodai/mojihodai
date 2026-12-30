@@ -7,12 +7,25 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=(), screen-wake-lock=(self)
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; media-src blob:; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 
-# 配信の途中で、解析用のプログラムなどをページに書き足されないようにする
-/
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/about
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
+# 上の no-transform は、配信の途中で解析用のプログラムなどをページに書き足されないようにするため。
+# 圧縮も止まるので、ページ以外では外す
+/*.css
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+/*.js
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+/*.mjs
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+/*.txt
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+/*.wasm
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
 
 /data/*
   ! Cache-Control
