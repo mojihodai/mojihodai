@@ -1,5 +1,7 @@
 # もじほうだい
 
+**https://mojihodai.com**
+
 ブラウザだけで使える、無料・無制限の文字起こしです。音声も文章も、外部に送りません。
 
 ![もじほうだいの最初の画面](docs/start.png)
@@ -75,7 +77,7 @@ npm test
 
 `public/` を静的ファイルとして配信すれば動きます。先に `npm run source` を実行すると、画面からリンクしているソース一式（`public/source.tar.gz`）ができます。
 
-- Cloudflare Workers なら `npm run deploy` で公開できます。`wrangler.jsonc` の `name` は、自分のものに変えてください
+- Cloudflare Workers なら `npm run deploy` で公開できます。`wrangler.jsonc` の `name` と `routes`（ドメイン）は、自分のものに変えてください
 - `public/_headers` に対応していない配信先では、通信を止める設定などを、配信先の方法で付けてください。並列計算に必要なヘッダーは `sw.js` が補います
 
 ### モデルを差し替える
