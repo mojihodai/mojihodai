@@ -31,6 +31,10 @@
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
+/media/intro.mp4
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, must-revalidate
+
 # SNS などで共有したときの画像
 /ogp.png
   ! Cache-Control

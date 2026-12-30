@@ -68,6 +68,7 @@
     <div class="lead">
       <h1><span>ブラウザだけで無料・無制限の</span><strong>文字起こし</strong></h1>
       <p>音声も文章も外部に送らないから<wbr>安心</p>
+      <button type="button" id="openintro" class="quiet small" aria-haspopup="dialog" disabled><svg class="i" aria-hidden="true"><use href="#i-play"/></svg>59秒でわかる、もじほうだい</button>
     </div>
     <form id="panel" autocomplete="off">
       <label id="drop" for="file">
@@ -187,6 +188,15 @@
   <label class="check"><span>次回からも自動で直す<span class="vh">（辞書に登録）</span></span><input type="checkbox" role="switch" id="fixkeep"></label>
   <div class="row end"><button type="button" id="fixclose" class="quiet">やめる</button><button type="button" id="fixwipe" hidden></button><button type="button" id="fixone" hidden>この箇所だけ</button><button type="submit" id="fixgo" class="main">置き換える</button></div>
 </form>
+
+<dialog id="intro" aria-labelledby="introhead">
+  <div class="head"><h2 id="introhead">もじほうだいの紹介</h2><button type="button" class="quiet icon" data-close aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
+  <div class="screen">
+    <p id="intronote" role="status"></p>
+    <button type="button" id="introretry" hidden>もう一度試す</button>
+    <video controls playsinline preload="none" aria-labelledby="introhead" hidden></video>
+  </div>
+</dialog>
 
 <dialog id="dict" aria-labelledby="dicthead">
   <div class="head"><h2 id="dicthead">置き換え辞書</h2><button type="button" class="quiet icon" data-close aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>

@@ -11,6 +11,7 @@ import { clock } from "./lib/export.js";
 import { $, el, icon, num, quiet as hush, span, store, toast } from "./ui/dom.js";
 import { createEditor } from "./ui/editor.js";
 import { createPlayer, peaksOf } from "./ui/player.js";
+import { setupIntro } from "./ui/intro.js";
 import { createDict } from "./ui/dict.js";
 import { createExport, save } from "./ui/export.js";
 
@@ -295,9 +296,9 @@ $("home").onclick = $("another").onclick = home;
 /* ---- 入力 ---- */
 $("file").onchange = () => { const f = $("file").files[0]; $("file").value = ""; transcribe(f); };
 const files = e => [...(e.dataTransfer?.types || [])].includes("Files");
-addEventListener("dragover", e => { if (!files(e)) return; e.preventDefault(); if (!busy) document.body.classList.add("over"); });
+addEventListener("dragover", e => { if (!files(e)) return; e.preventDefault(); if (!busy && !$("intro").open) document.body.classList.add("over"); });
 addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("over"); });
-addEventListener("drop", e => { if (!files(e)) return; e.preventDefault(); document.body.classList.remove("over"); if (busy) return; const fs = e.dataTransfer.files; if (fs.length > 1) toast("1度に1ファイルずつ処理します。最初のファイルを始めます。"); transcribe(fs[0]); });
+addEventListener("drop", e => { if (!files(e)) return; e.preventDefault(); document.body.classList.remove("over"); if (busy || $("intro").open) return; const fs = e.dataTransfer.files; if (fs.length > 1) toast("1度に1ファイルずつ処理します。最初のファイルを始めます。"); transcribe(fs[0]); });
 addEventListener("beforeunload", e => { const safe = rescue(); if (busy || !safe) e.preventDefault(); });
 addEventListener("pagehide", () => { rescue(); flush(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (unsaved) flush(); } else if (document.body.dataset.view === "start") recent(); }); // 戻ったら一覧を新しくする
@@ -320,6 +321,7 @@ const opts = async () => {
 let touched = false; $("count").onchange = () => { touched = true; };
 $("diarize").onchange = () => { touched = true; store.set("diarize", $("diarize").checked ? "1" : "0"); opts(); };
 export function start({ file, on, count }) {
+  setupIntro(player.audio);
   $("file").value = ""; $("count").value = count || "0";
   const saved = store.get("diarize");
   $("diarize").checked = on ?? (saved === "1");

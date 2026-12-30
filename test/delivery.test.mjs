@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:f
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { files } from "../tools/pack.mjs";
+import { source } from "../tools/source.mjs";
 import { parseHeaders, server } from "../serve.mjs";
 
 test("gzip の二重圧縮を避け、再現可能な断片から元のファイルを復元する", async t => {
@@ -63,9 +64,18 @@ test("ローカル配信は分離ヘッダー、断片のキャッシュ、404 �
   assert.equal(image.status, 200);
   assert.equal(image.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   assert.equal(image.headers.get("cross-origin-resource-policy"), "cross-origin");
+  const intro = await get("/media/intro.mp4");
+  assert.equal(intro.status, 200);
+  assert.equal(intro.headers.get("content-type"), "video/mp4");
+  assert.equal(intro.headers.get("cache-control"), "public, max-age=3600, must-revalidate");
+  assert.ok(+intro.headers.get("content-length") > 0 && +intro.headers.get("content-length") <= 4_000_000);
   const part = await get("/data/" + (await readdir("public/data"))[0]);
   assert.equal(part.status, 200); assert.equal(part.headers.get("cache-control"), "public, max-age=31536000, immutable");
   const missing = await get("/..%2fpackage.json");
   assert.equal(missing.status, 404); assert.equal(+missing.headers.get("content-length"), (await readFile("public/404.html")).length);
   assert.equal((await get("/_headers")).status, 404);
+});
+
+test("配布用ソースに紹介動画を含めない", async () => {
+  assert.ok(!(await source()).includes("public/media/intro.mp4\0"));
 });
