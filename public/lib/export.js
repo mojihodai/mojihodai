@@ -75,8 +75,8 @@ export function toMd(ss, name, { title, duration, times = true, speakers = true,
 const cleanName = s => s.replace(/[<>:"/\\|?*\p{Cc}]/gu, "_").replace(/^[.\s]+|[.\s]+$/g, "");
 const reserved = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i;
 
+const encoder = new TextEncoder();
 function shorten(text, bytes) {
-  const encoder = new TextEncoder();
   let out = "";
   for (const c of text) {
     bytes -= encoder.encode(c).length;
@@ -86,10 +86,11 @@ function shorten(text, bytes) {
   return out.replace(/[.\s]+$/, "");
 }
 
-export function fileName(title, ext) {
-  const ending = shorten(cleanName(ext), 239);
-  const suffix = ending ? "." + ending : "";
-  const limit = 255 - new TextEncoder().encode(suffix).length;
+export function fileName(title, ext, early = false) {
+  const mark = early ? "（話者分け前）" : "";
+  const ending = shorten(cleanName(ext), 239 - encoder.encode(mark).length);
+  const suffix = mark + (ending ? "." + ending : "");
+  const limit = 255 - encoder.encode(suffix).length;
   const base = shorten(cleanName(title || ""), limit) || "文字起こし";
   return (reserved.test(base) ? shorten("_" + base, limit) : base) + suffix;
 }

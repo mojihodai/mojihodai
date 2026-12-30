@@ -102,6 +102,7 @@
       <details><summary>できた文章は、どこに残りますか？</summary><p>お使いのブラウザの中に、新しいものから30件まで残ります。運営者も見ることはできません。「最近の文字起こし」からいつでも消せます。音声は残しません。ブラウザのデータを消すと一緒に消えるので、大事なものは書き出しておいてください。</p></details>
       <details><summary>会議や取材など、仕事でも使えますか？</summary><p>はい、自由にお使いください。できた文章も自由に使えます。録音するときは、話している人の了解と、勤め先のルールをご確認ください。</p></details>
       <details><summary>どのくらい長い録音まで使えますか？</summary><p>時間や回数の制限はありません。ただし、扱える長さは端末の性能によります。長い録音は、パソコンをおすすめします。</p></details>
+      <details><summary>どのくらい時間がかかりますか？</summary><p>計算はすべてお使いの端末で行うので、かかる時間は端末の性能で変わります。スマホで50分の音声を文字起こしするのに、話者分けを含めず12〜13分かかった例があります。文字起こしが終われば、話者分けを待つ間に文章を先に書き出せます。</p></details>
       <details><summary>正しく文字になりますか？</summary><p>はっきり話している録音ほど、正しく文字になります。自動なので、間違いは含まれます。音声を聞きながら直せて、よく出る名前や用語は、登録しておくと自動で直ります。</p></details>
       <details><summary>初回のダウンロードは何ですか？</summary><p>文字起こしに使うAIのデータです。約41 MBで、話した人ごとに分けるときは、さらに約79 MBを使います。ブラウザに保存するので、次からはすぐに始められます。アプリのインストールは要りません。</p></details>
     </section>
@@ -113,6 +114,11 @@
     <p class="sub">この画面は開いたままに。<span id="waitplay" hidden>待つ間、音声を聞けます。</span></p>
     <progress id="bar" max="1" aria-label="進み具合"></progress>
     <div class="row"><span id="status"></span><span id="left" class="sub"></span></div>
+    <div id="early" hidden>
+      <span class="sub">文字起こし完了。<wbr>先に書き出せます</span>
+      <button type="button" id="earlycopy">コピー</button>
+      <button type="button" id="earlyexport" class="main" aria-haspopup="dialog">書き出す</button>
+    </div>
   </section>
 
   <p id="stuck">読み込みに時間がかかっています。進まないときは、ページを再読み込みしてください。</p>
@@ -212,7 +218,7 @@
 </dialog>
 
 <dialog id="export" aria-labelledby="exporthead">
-  <div class="head"><h2 id="exporthead">書き出す</h2><button type="button" class="quiet icon" data-close aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
+  <div class="head"><h2 id="exporthead">書き出す</h2><span id="exnotice" class="sub" role="status"></span><button type="button" class="quiet icon" data-close aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
   <div class="cols">
     <div>
       <fieldset id="formats"><legend>形式</legend></fieldset>

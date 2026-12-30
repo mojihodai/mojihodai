@@ -50,6 +50,15 @@ test("保存名は拡張子込みで 255 バイト以内、予約名と禁止文
   assert.ok(Buffer.byteLength(fileName("", "あ".repeat(100))) <= 255);
 });
 
+test("話者分け前の印は題名を短くしても拡張子の手前に残す", () => {
+  assert.equal(fileName(" 会議. ", ".md", true), "会議（話者分け前）.md");
+  assert.equal(fileName("CON", "txt", true), "_CON（話者分け前）.txt");
+  assert.equal(fileName("会議", "md", false), "会議.md");
+  const n = fileName("会議😀".repeat(200), "json", true);
+  assert.ok(n.endsWith("（話者分け前）.json") && Buffer.byteLength(n) <= 255 && n.isWellFormed());
+  assert.ok(Buffer.byteLength(fileName("", "あ".repeat(100), true)) <= 255);
+});
+
 test("字幕は重ならず、濁点だけを次に送らない", () => {
   const w = (text, start, end) => ({ text, start, end, join: true }), s = (speaker, ...words) => ({ speaker, words, start: words[0].start, end: words.at(-1).end, text: words.map(x => x.text).join("") });
   const near = cues([s(0, w("そ", 0.02, 0.06)), s(1, w("れ", 0.06, 0.1)), s(0, w("で", 0.1, 0.1)), s(1, w("は", 0.1, 0.5))]);
