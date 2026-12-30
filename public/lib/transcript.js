@@ -1,0 +1,81 @@
+// 認識結果(1 文字ごとの時刻つき)と話者区間から、文と段落を組み立てる。
+const END = /[。？！?!]$/, LATIN = /[A-Za-z0-9]$/;
+
+export const textOf = ws => ws.reduce((s, w) => s + (s && (w.space || (!w.join && LATIN.test(s) && /^[A-Za-z0-9]/.test(w.text))) ? " " : "") + w.text, "");
+const clean = ws => ws.filter(w => w.text.trim()).map(w => ({ ...w, text: w.text.trim() }));
+
+/** 1 語ごとに、時刻が最も重なる話者(なければ 1 秒以内で最も近い話者、-1 は不明) */
+export function assign(words, turns) {
+  const ts = [...turns].sort((a, b) => a.start - b.start); let from = 0;
+  const longest = ts.reduce((m, t) => Math.max(m, t.end - t.start), 0);
+  return words.map(w => {
+    const a = w.start - 0.1, b = Math.max(w.end, w.start + 0.05) + 0.1; let best = -1, score = -1;
+    while (from < ts.length && ts[from].start < a - 1 - longest) from++;
+    for (let i = from; i < ts.length && ts[i].start < b + 1; i++) {
+      const t = ts[i], over = Math.min(b, t.end) - Math.max(a, t.start); // 負なら離れている距離
+      if (over > -1 && (best < 0 || over > score)) { score = over; best = t.speaker; }
+    }
+    return best;
+  });
+}
+
+/** 語ごとの話者の細かい揺れをならす。1 文の中のごく短い塊は隣に合わせ、替わり目は近くの読点や間に寄せる */
+export function smooth(words, sp, { minSec = 0.3, minWords = 2, reach = 2 } = {}) {
+  const out = new Array(words.length).fill(-1), len = q => words[q.b - 1].end - words[q.a].start;
+  const stop = c => /[、。，,？?！!]$/.test(words[c - 1].text) || words[c].start - words[c - 1].end >= 0.15;
+  const inNumber = c => /[0-9.,]$/.test(words[c - 1].text) && /^[0-9.,万億兆千百十]/.test(words[c].text);
+  for (let a = 0, b; a < words.length; a = b) {
+    b = a + 1; while (b < words.length && !END.test(words[b - 1].text) && words[b].start - words[b - 1].end <= 1.5) b++;
+    const runs = []; for (let i = a; i < b; i++) if (sp[i] >= 0) { const l = runs.at(-1); l?.s === sp[i] ? (l.b = i + 1) : runs.push({ s: sp[i], a: i, b: i + 1 }); }
+    if (!runs.length) continue;
+    for (;;) { // 短い塊を、長い方の隣へまとめる
+      const k = runs.findIndex(r => r.b - r.a < minWords || len(r) < minSec); if (k < 0 || runs.length < 2) break;
+      const l = runs[k - 1], r = runs[k + 1]; if (l && (!r || len(l) >= len(r))) l.b = runs[k].b; else r.a = runs[k].a; runs.splice(k, 1);
+      for (let i = runs.length - 1; i > 0; i--) if (runs[i].s === runs[i - 1].s) { runs[i - 1].b = runs[i].b; runs.splice(i, 1); }
+    }
+    let from = a;
+    runs.forEach((r, k) => {
+      let to = b; const next = runs[k + 1];
+      if (next) { to = next.a; for (let d = 0; d <= reach; d++) { const c = [next.a - d, next.a + d].find(c => c > from && c < b && stop(c)); if (c) { to = c; break; } } while (to > from + 1 && inNumber(to)) to--; }
+      out.fill(r.s, from, to); from = to;
+    });
+  }
+  // 話者が分からない文は前の文、なければ次の文の話者
+  for (let i = 1; i < out.length; i++) if (out[i] < 0) out[i] = out[i - 1];
+  for (let i = out.length - 2; i >= 0; i--) if (out[i] < 0) out[i] = out[i + 1];
+  return out;
+}
+
+/** @returns {{start, end, speaker, words, text}[]} 1 文ずつ */
+export function sentences(raw, turns = null) {
+  const words = clean(raw), sp = turns ? smooth(words, assign(words, turns)) : words.map(() => -1), out = []; let cur = null;
+  words.forEach((w, i) => {
+    const prev = words[i - 1];
+    if (!cur || END.test(prev.text) || sp[i] !== cur.speaker || w.start - prev.end > 1.5) out.push((cur = { speaker: sp[i], words: [] }));
+    cur.words.push(w);
+  });
+  return out.map(s => ({ start: s.words[0].start, end: Math.max(s.words.at(-1).end, s.words[0].start + 0.1), speaker: s.speaker, words: s.words, text: textOf(s.words) }));
+}
+
+/** 画面と文書用の段落: 同じ話者の続いた文 */
+export function paragraphs(ss, { gap = 2, chars = 160 } = {}) {
+  const out = []; let n = 0;
+  for (const s of ss) { const c = out.at(-1), l = c?.at(-1); if (l && l.speaker === s.speaker && s.start - l.end <= gap && n < chars) { c.push(s); n += s.text.length; } else { out.push([s]); n = s.text.length; } }
+  return out;
+}
+
+/** 直した文に時刻を付け直す(変わっていない前後はそのまま、直した所は均等割り) */
+export function retime(s, text) {
+  const cs = []; for (const w of s.words) { const c = [...w.text], d = (w.end - w.start) / c.length; c.forEach((ch, i) => cs.push({ text: ch, start: w.start + d * i, end: w.start + d * (i + 1), join: i > 0 || w.join })); }
+  const flat = cs.map(c => c.text), next = [...text]; let a = 0, b = 0;
+  // 空白は words にないので、比べる側からも除いて join と space に写す
+  const nx = []; next.forEach((ch, i) => { if (!/\s/.test(ch)) { const sp = i > 0 && /\s/.test(next[i - 1]); nx.push({ ch, join: !sp, space: sp }); } });
+  while (a < flat.length && a < nx.length && flat[a] === nx[a].ch) a++;
+  while (b < flat.length - a && b < nx.length - a && flat[flat.length - 1 - b] === nx[nx.length - 1 - b].ch) b++;
+  const mid = nx.slice(a, nx.length - b), t0 = a < cs.length ? cs[a].start : s.end, t1 = b ? cs[cs.length - b].start : s.end, d = Math.max(0, t1 - t0) / (mid.length || 1);
+  const made = mid.map((m, i) => ({ text: m.ch, start: t0 + d * i, end: t0 + d * (i + 1), join: m.join }));
+  const words = [...cs.slice(0, a), ...made, ...cs.slice(cs.length - b)].map((w, i) => ({ ...w, join: nx[i].join, space: nx[i].space }));
+  // 差し込む時間がほとんどなければ、文全体を均等に割り直す
+  if (mid.length && d < 0.02) { const e = Math.max(0.1, s.end - s.start) / words.length; words.forEach((w, i) => { w.start = s.start + e * i; w.end = w.start + e; }); }
+  return { ...s, words, text: text.trim() };
+}

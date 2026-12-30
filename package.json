@@ -1,0 +1,17 @@
+{
+  "name": "mojihodai",
+  "version": "0.5.3",
+  "private": true,
+  "description": "音声を外に送らない、ブラウザ内の日本語文字起こし",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test test/*.test.mjs",
+    "pack": "node tools/pack.mjs",
+    "source": "node tools/source.mjs",
+    "check": "node tools/check.mjs",
+    "predeploy": "npm test && npm run source && npm run check",
+    "deploy": "npx wrangler deploy"
+  }
+}

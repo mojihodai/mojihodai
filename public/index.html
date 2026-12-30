@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; media-src blob:; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>無料の文字起こし｜登録不要・無制限・外部送信なし｜もじほうだい</title>
+<meta name="description" content="音声・動画ファイルを、ブラウザだけで無料で文字起こし。登録不要、時間・回数の制限なし。音声も文章も外部に送りません。最大8人の話者分け、聞きながらの編集、字幕やテキストの書き出しにも対応。">
+<meta name="theme-color" content="#f4f6f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111615" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="無料の文字起こし｜登録不要・無制限・外部送信なし｜もじほうだい">
+<meta property="og:description" content="ブラウザだけで、無料・無制限の文字起こし。音声も文章も外部に送らないから、安心。">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ja_JP">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="app.js">
+</head>
+<body data-view="start">
+<noscript><p class="sub">このサイトを使うには、JavaScriptを有効にしてください。</p></noscript>
+
+<svg hidden>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M4 4.5V9h4.5M4.6 9a8 8 0 1 1-.4 5M13.8 9.6h-3l-.4 2.7c1.7-.8 3.7-.1 3.7 1.5 0 1.7-2.4 2.2-3.9 1"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M20 4.5V9h-4.5M19.4 9a8 8 0 1 0 .4 5M13.8 9.6h-3l-.4 2.7c1.7-.8 3.7-.1 3.7 1.5 0 1.7-2.4 2.2-3.9 1"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M4 19.5h16"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M11 5v14"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.5a6.5 6.5 0 0 1 13 0M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.3"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3.5 10v4M7.8 6.5v11M12 3.5v17M16.2 7.5v9M20.5 10v4"/></symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 9.5h18M6 7.2h.01M8.5 7.2h.01"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 10.7h16M4 15.3h16M4 20h9"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5M4 15v5h16v-5"/></symbol>
+</svg>
+
+<header id="top">
+  <button type="button" id="home" class="brand" aria-label="もじほうだい 最初の画面へ"><img src="icon.svg" alt="" width="28" height="28"><span>もじほうだい</span></button>
+  <nav>
+    <button type="button" id="opendict" class="quiet" aria-label="置き換え辞書"><svg class="i"><use href="#i-book"/></svg><span><span class="wide">置き換え</span>辞書</span><span id="dictcount" class="count" hidden></span></button>
+    <button type="button" id="another" class="quiet" aria-label="別のファイルを文字起こしする"><svg class="i"><use href="#i-file"/></svg><span class="wide">別のファイル</span><span class="narrow">新規</span></button>
+  </nav>
+</header>
+
+<main>
+  <section id="start">
+    <div class="lead">
+      <h1><span>ブラウザだけで無料・無制限の</span><strong>文字起こし</strong></h1>
+      <p>音声も文章も外部に送らないから<wbr>安心</p>
+    </div>
+    <div id="panel">
+      <label id="drop" for="file">
+        <input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm,.mp4,.mov,.mkv">
+        <span class="pick"><svg class="i"><use href="#i-wave"/></svg>音声・動画を選ぶ</span>
+        <span class="hint"><span class="mouse">ここにドロップもできます。</span>MP3・M4A・WAV・MP4・MOVなど</span>
+      </label>
+      <p id="size" class="sub"></p>
+      <div id="who">
+        <label class="line"><svg class="i" aria-hidden="true"><use href="#i-people"/></svg><span><strong>話した人ごとに分ける</strong><span class="sub">あとからでも分けられます</span></span><input type="checkbox" role="switch" id="diarize"></label>
+        <label class="line" id="countbox"><span><strong>最大人数</strong></span><select id="count"><option value="0">自動</option><option value="2">2人</option><option value="3">3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option><option value="7">7人</option><option value="8">8人</option></select></label>
+      </div>
+    </div>
+    <div id="error" role="alert" hidden><p id="errortext"></p><button type="button" id="errorclose" class="quiet icon" aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
+    <button type="button" class="line" id="startdict"><svg class="i" aria-hidden="true"><use href="#i-sheet"/></svg><span><strong>人名や用語をCSVで登録</strong><span class="sub">よくある間違いを自動で直します</span></span><svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
+    <section id="recent" hidden aria-labelledby="recenthead">
+      <div class="head"><h2 id="recenthead">最近の文字起こし</h2><button type="button" id="clearall" class="quiet small">すべて削除</button></div>
+      <ul id="recentlist"></ul>
+      <p class="sub">このブラウザに30件まで保存します。音声は残しません。</p>
+    </section>
+    <section id="why" aria-labelledby="whyhead">
+      <h2 id="whyhead">録音は、この端末から出ません</h2>
+      <div id="flow">
+        <ol>
+          <li><svg class="i" aria-hidden="true"><use href="#i-wave"/></svg>録音・動画</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-browser"/></svg>ブラウザで変換</li>
+          <li><svg class="i" aria-hidden="true"><use href="#i-text"/></svg>文章</li>
+        </ol>
+        <p>ここまで全部、あなたの端末の中</p>
+      </div>
+      <p class="sub"><a href="about.html">プライバシーについて、くわしく</a></p>
+    </section>
+    <section id="faq" aria-labelledby="faqhead">
+      <h2 id="faqhead">よくある質問</h2>
+      <details open><summary>本当に無料ですか？</summary><p>はい、すべての機能が無料です。会員登録もカードの登録もないので、請求されることはありません。文字起こしの計算にお使いの端末の力を借りるため、サーバーの費用がほとんどかかりません。</p></details>
+      <details><summary>音声はどこかに送られますか？</summary><p>いいえ。音声も文章も送りません。文字起こしは、すべてお使いのブラウザの中で行います。このサイトには、音声や文章を受け取る仕組みがそもそもありません。中身を確かめられるように、<a href="https://github.com/mojihodai/mojihodai" target="_blank" rel="noopener">プログラム</a>も公開しています。広告や、見ている人を追跡する解析も入れていません。</p></details>
+      <details><summary>できた文章は、どこに残りますか？</summary><p>お使いのブラウザの中に、新しいものから30件まで残ります。運営者も見ることはできません。「最近の文字起こし」からいつでも消せます。音声は残しません。ブラウザのデータを消すと一緒に消えるので、大事なものは書き出しておいてください。</p></details>
+      <details><summary>会議や取材など、仕事でも使えますか？</summary><p>はい、自由にお使いください。できた文章も自由に使えます。録音するときは、話している人の了解と、勤め先のルールをご確認ください。</p></details>
+      <details><summary>どのくらい長い録音まで使えますか？</summary><p>時間や回数の制限はありません。ただし、扱える長さは端末の性能によります。長い録音は、パソコンをおすすめします。</p></details>
+      <details><summary>正しく文字になりますか？</summary><p>はっきり話している録音ほど、正しく文字になります。自動なので、間違いは含まれます。音声を聞きながら直せて、よく出る名前や用語は、登録しておくと自動で直ります。</p></details>
+      <details><summary>初回のダウンロードは何ですか？</summary><p>文字起こしに使うAIのデータです。約41 MBで、話した人ごとに分けるときは、さらに約79 MBを使います。ブラウザに保存するので、次からはすぐに始められます。アプリのインストールは要りません。</p></details>
+    </section>
+  </section>
+
+  <section id="work" aria-labelledby="workname">
+    <div class="head"><h2 id="workname"></h2><button type="button" id="cancel" title="中止しても、ここまでの文章は残ります">中止</button></div>
+    <ol id="steps"><li data-step="read">読み込み</li><li data-step="asr">文字起こし</li><li data-step="diar">話者分け</li></ol>
+    <progress id="bar" max="1" aria-label="進み具合"></progress>
+    <div class="row"><span id="status"></span><span id="left" class="sub"></span></div>
+    <p class="sub">この画面は開いたままに。<span id="waitplay" hidden>待つ間、音声を聞けます。</span></p>
+  </section>
+
+  <p id="stuck">読み込みに時間がかかっています。進まないときは、ページを再読み込みしてください。</p>
+
+  <section id="result" aria-label="文字起こしの結果" tabindex="-1">
+    <div id="tools">
+      <div class="name"><input id="title" aria-label="題名" maxlength="120" spellcheck="false" autocomplete="off"><p id="facts" class="sub"></p></div>
+      <div class="acts">
+        <button type="button" id="undo" class="quiet icon" aria-label="元に戻す" title="元に戻す" disabled><svg class="i"><use href="#i-undo"/></svg></button>
+        <button type="button" id="openfix"><svg class="i"><use href="#i-swap"/></svg>置き換え</button>
+        <button type="button" id="copy"><svg class="i"><use href="#i-copy"/></svg>コピー</button>
+        <button type="button" id="openexport" class="main"><svg class="i"><use href="#i-save"/></svg>書き出す</button>
+      </div>
+    </div>
+    <details id="side" open>
+      <summary><h2>話者 <span id="howmany"></span></h2></summary>
+      <ul id="names"></ul>
+      <div id="redo">
+        <label>最大人数 <select id="recount"></select></label>
+        <button type="button" id="resplit">分け直す</button>
+        <p class="sub" id="redohelp"></p>
+      </div>
+    </details>
+    <div id="body">
+      <p id="guide" class="sub">文を押すと直せます。言葉を選ぶと置き換えられます。<span class="vh">キーボードでは、選んだあとTabで操作へ移れます。</span></p>
+      <div id="out"></div>
+    </div>
+  </section>
+</main>
+
+<div id="dock" role="group" aria-label="再生">
+  <audio id="player" preload="metadata"></audio>
+  <div id="controls">
+    <button type="button" id="back" class="quiet icon" aria-label="5秒戻る" title="5秒戻る（←）"><svg class="i"><use href="#i-back"/></svg></button>
+    <button type="button" id="play" class="main icon" aria-label="再生" title="再生（スペース）"><svg class="i"><use href="#i-play"/></svg></button>
+    <button type="button" id="fwd" class="quiet icon" aria-label="5秒進む" title="5秒進む（→）"><svg class="i"><use href="#i-fwd"/></svg></button>
+    <button type="button" id="clock" class="quiet" title="再生中の文へ移動"><span id="now">00:00</span><span class="sub"> / <span id="len">00:00</span></span></button>
+    <div id="wave" role="slider" tabindex="0" aria-label="再生位置" aria-valuemin="0"><canvas></canvas></div>
+    <select id="rate" aria-label="再生の速さ" title="再生の速さ"><option value="0.75">0.75倍</option><option value="1" selected>1倍</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select>
+  </div>
+  <div id="noaudio" hidden><span>音声は保存していないため、再生するには元のファイルを選んでください。</span><label class="button" for="attach">音声を選ぶ<input type="file" id="attach" accept="audio/*,video/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm,.mp4,.mov,.mkv"></label></div>
+</div>
+
+<!-- 言葉を選んだときに出る操作 -->
+<div id="sel" role="toolbar" aria-label="選んだ言葉" hidden>
+  <button type="button" id="selfix"><svg class="i"><use href="#i-swap"/></svg>置き換える</button>
+  <button type="button" id="selplay"><svg class="i"><use href="#i-play"/></svg>ここから再生</button>
+  <span id="selwho" role="group" aria-label="話者を変える"></span>
+</div>
+
+<!-- その場で置き換える -->
+<form id="fix" popover="auto" aria-labelledby="fixhead">
+  <h2 id="fixhead">まとめて置き換える</h2>
+  <label>間違って出る言葉<input id="fixfrom" autocomplete="off" spellcheck="false" placeholder="例: リアクト"></label>
+  <label>正しい表記<input id="fixto" autocomplete="off" spellcheck="false" placeholder="例: React"></label>
+  <p id="fixinfo" class="sub" role="status"></p>
+  <ul id="fixlist"></ul>
+  <label class="check"><span>次回からも自動で直す<span class="vh">（辞書に登録）</span></span><input type="checkbox" role="switch" id="fixkeep"></label>
+  <div class="row end"><button type="button" id="fixclose" class="quiet">やめる</button><button type="button" id="fixwipe" hidden></button><button type="button" id="fixone" hidden>この箇所だけ</button><button type="submit" id="fixgo" class="main">置き換える</button></div>
+</form>
+
+<dialog id="dict" aria-labelledby="dicthead">
+  <div class="head"><h2 id="dicthead">置き換え辞書</h2><button type="button" class="quiet icon" data-close aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
+  <p class="sub">登録した言葉は、文字起こしのたびに自動で直ります。</p>
+  <section id="bulk" aria-labelledby="bulkhead">
+    <div id="bulkpick">
+      <svg class="i" aria-hidden="true"><use href="#i-sheet"/></svg>
+      <div><h3 id="bulkhead">CSVでまとめて登録</h3><p class="sub">ExcelやGoogleスプレッドシートの、2列の表が使えます。</p></div>
+      <div class="set"><label class="button main" for="bulkfile">CSVを選ぶ<input type="file" id="bulkfile" accept=".csv,.tsv,.txt,text/csv,text/plain"></label><button type="button" id="bulkpaste" aria-expanded="false" aria-controls="bulktext">表を貼り付ける</button></div>
+      <div class="shape"><table aria-label="CSVの形"><tbody><tr><th scope="col">間違って出る言葉</th><th scope="col">正しい表記</th></tr><tr><td>リアクト</td><td>React</td></tr><tr><td>山田太朗</td><td>山田太郎</td></tr></tbody></table><button type="button" id="bulkform" class="link">この形のひな形をダウンロード</button></div>
+    </div>
+    <textarea id="bulktext" rows="5" spellcheck="false" hidden aria-label="貼り付ける表" placeholder="ExcelやGoogleスプレッドシートの2列を選んでコピーし、ここに貼り付けてください。&#10;「リアクト=React」のように書くこともできます。"></textarea>
+    <div id="bulkcheck" hidden>
+      <p id="bulkinfo" role="status"></p>
+      <div class="row"><label class="check" id="bulkheadbox"><input type="checkbox" role="switch" id="bulkhead1"> 1行目は見出し</label><button type="button" id="bulkswap" class="quiet small"><svg class="i"><use href="#i-swap"/></svg>左右を入れ替える</button></div>
+      <ul id="bulklist"></ul>
+      <label class="check" id="bulkwipebox"><input type="checkbox" role="switch" id="bulkwipe"> <span id="bulkwipetext"></span></label>
+      <p id="bulkbad" class="sub"></p>
+      <div class="row end"><button type="button" id="bulkstop" class="quiet">やめる</button><button type="button" id="bulkgo" class="main"></button></div>
+    </div>
+  </section>
+  <h3 id="onehead">1件ずつ登録</h3>
+  <form id="dictadd" autocomplete="off" aria-labelledby="onehead">
+    <label>間違って出る言葉<input id="addfrom" spellcheck="false" placeholder="リアクト"></label>
+    <svg class="i to" aria-hidden="true"><use href="#i-arrow"/></svg>
+    <label>正しい表記<input id="addto" spellcheck="false" placeholder="React"></label>
+    <button type="submit" class="main">追加</button>
+  </form>
+  <p id="dictnote" class="sub" role="status"></p>
+  <h3 id="listhead">登録した言葉</h3>
+  <input id="dictfind" type="search" placeholder="登録した言葉を探す" aria-label="登録した言葉を探す" hidden>
+  <ul id="dictlist"></ul>
+  <p id="dictempty" class="sub">まだありません。</p>
+  <div class="foot"><button type="button" id="dictcsv" class="quiet">CSVで保存</button><button type="button" id="dictapply">今の文字起こしに適用</button><button type="button" class="main" data-close>完了</button></div>
+</dialog>
+
+<dialog id="export" aria-labelledby="exporthead">
+  <div class="head"><h2 id="exporthead">書き出す</h2><button type="button" class="quiet icon" data-close aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
+  <div class="cols">
+    <div>
+      <fieldset id="formats"><legend>形式</legend></fieldset>
+      <fieldset id="exopts"><legend>入れるもの</legend>
+        <label class="line"><span>時刻</span><input type="checkbox" role="switch" id="extimes" checked></label>
+        <label class="line"><span>話者の名前</span><input type="checkbox" role="switch" id="exnames" checked></label>
+      </fieldset>
+    </div>
+    <div class="view"><span id="exname" class="sub"></span><pre id="preview" tabindex="0" aria-label="プレビュー"></pre></div>
+  </div>
+  <div class="foot"><button type="button" id="excopy"><svg class="i"><use href="#i-copy"/></svg>コピー</button><button type="button" id="exsave" class="main"><svg class="i"><use href="#i-save"/></svg>ファイルに保存</button></div>
+</dialog>
+
+<span id="say" class="vh" role="status"></span>
+<div id="toasts" popover="manual" role="status" aria-live="polite"></div>
+
+<footer>
+  <a href="about.html">使い方とプライバシー</a>
+  <a href="https://github.com/mojihodai/mojihodai" target="_blank" rel="noopener">ソースコード</a>
+  <a href="LICENSE.txt">Apache License 2.0</a>
+  <a href="THIRD_PARTY.txt">使用しているモデルとライブラリ</a>
+</footer>
+<script src="boot.js"></script>
+</body>
+</html>

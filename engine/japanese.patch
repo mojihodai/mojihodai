@@ -1,0 +1,118 @@
+diff -ru a/src/file.rs b/src/file.rs
+--- a/src/file.rs	2026-12-29 23:17:20
++++ b/src/file.rs	2026-12-29 23:17:20
+@@ -1,4 +1,4 @@
+-//! A finished recording: only the full-context pass, piece by piece, fed in chunks.
++//! A finished recording: only the full-context pass, piece by piece, fed in chunks. (Modified from the original tinyasr for Japanese: see CHANGES.md.)
+ //!
+ //! Audio is fed via [`Transcription::push`] in arbitrary chunks (and ended with [`Transcription::finish`]). Silero VAD
+ //! runs incrementally as audio arrives, and already-decoded audio is drained behind a sliding window so long
+@@ -15,7 +15,7 @@
+ use crate::model::Token;
+ 
+ use crate::session::{CAP, FR, PAD, SR, close, compress, longest_pause, open_end};
+-use crate::text::{W, balance_quotes, cap, end_mark, heard_until, is_end, show_quotes, spans, trim_trail, units, words};
++use crate::text::{W, balance_quotes, cap, end_mark, heard_until, is_end, show_quotes, spans, trim_trail, units, lang_words};
+ use crate::vad::{CHUNK, VadState};
+ use crate::{Models, Word};
+ 
+@@ -346,7 +346,7 @@
+             };
+             // the left context's own words are dropped
+             let o0 = (self.open0 as i64 * FR) as f64 / SR as f64 - 0.02;
+-            let mut ws: Vec<W> = words(&self.m.asr.pieces, &tk, 0.0).into_iter().filter(|w| w.t >= o0).collect();
++            let mut ws: Vec<W> = lang_words(&self.m.asr.pieces, &tk, 0.0, &self.m.asr.langs[self.lang]).into_iter().filter(|w| w.t >= o0).collect();
+             if let (Some(t), Some(w)) = (heard, ws.last_mut()) {
+                 heard_until(w, t);
+             }
+diff -ru a/src/model.rs b/src/model.rs
+--- a/src/model.rs	2026-12-29 23:17:20
++++ b/src/model.rs	2026-12-29 23:17:20
+@@ -1,4 +1,4 @@
+-//! Zipformer2 (icefall, causal) encoder, stateless RNN-T decoder and joiner.
++//! Zipformer2 (icefall, causal) encoder, stateless RNN-T decoder and joiner. (Modified from the original tinyasr for Japanese: see CHANGES.md.)
+ //!
+ //! Activations are row-major `t x channels`. One set of weights runs both ways:
+ //! - full context (`Model::full`): the second pass over a finished segment, no attention mask, each depthwise
+@@ -1445,6 +1445,12 @@
+             }
+             l.ends = w.text.get(&crate::compat::cat_idx("lang.", k, ".ends")).cloned().unwrap_or_default();
+             l.trim = w.text.get(&crate::compat::cat_idx("lang.", k, ".trim")).cloned().unwrap_or_default();
++            if l.code.starts_with("ja") && l.ends.is_empty() && l.units == Units::Word {
++                l.units = Units::Char;
++                l.ends = "。？！".into();
++                l.trim = "，、；：".into();
++                l.full_stop = '。';
++            }
+             Ok(l)
+         })
+         .collect()
+diff -ru a/src/session.rs b/src/session.rs
+--- a/src/session.rs	2026-12-29 23:17:20
++++ b/src/session.rs	2026-12-29 23:17:20
+@@ -1,4 +1,4 @@
+-//! Live recognition: the logic of the web demo's worker (asr/tinyzipf/web/demo_template.html).
++//! Live recognition: the logic of the web demo's worker (asr/tinyzipf/web/demo_template.html). (Modified from the original tinyasr for Japanese: see CHANGES.md.)
+ //!
+ //! One streaming pass (320 ms chunks) over all the audio gives the live text; the "open" region (after the last
+ //! frozen sentence) is re-decoded with full context at every short pause and every 0.32 s of new audio (less often on a
+@@ -16,7 +16,7 @@
+ 
+ #[cfg(not(feature = "std"))]
+ use crate::compat::F64Ext;
+-use crate::text::{W, balance_quotes, cap, end_mark, is_end, norm, show_quotes, spans, trim_trail, units, words};
++use crate::text::{W, balance_quotes, cap, end_mark, is_end, norm, show_quotes, spans, trim_trail, units, lang_words};
+ use crate::vad::{CHUNK, VadState};
+ use crate::{Event, Models, Options, Word};
+ 
+@@ -243,7 +243,7 @@
+     }
+ 
+     fn stream_words(&self) -> Vec<W> {
+-        words(&self.m.asr.pieces, &self.stoks, 0.0)
++        lang_words(&self.m.asr.pieces, &self.stoks, 0.0, &self.m.asr.langs[self.lang])
+     }
+ 
+     /// Frames [a, b) of the kept buffer, with their voiced flags. Clamped: at a sentence end the current frame's
+@@ -272,7 +272,8 @@
+         self.aud0 += k as i64 * FR;
+         // stream tokens before that too, up to a word start (the words after it come out the same)
+         let first = |t: &Token| t.frame as i64 * FR >= keep;
+-        let word = |t: &Token| self.m.asr.pieces.get(t.id as usize).is_some_and(|p| p.starts_with('▁'));
++        let ja = self.m.asr.langs[self.lang].code.starts_with("ja");
++        let word = |t: &Token| ja || self.m.asr.pieces.get(t.id as usize).is_some_and(|p| p.starts_with('▁'));
+         if let Some(j) = self.stoks.iter().position(first).and_then(|i| (1..=i).rev().find(|&j| word(&self.stoks[j]))) {
+             self.stoks.drain(..j);
+             self.ntok = self.ntok.saturating_sub(j);
+@@ -379,7 +380,7 @@
+         self.gap = mult * secs * SR as f64;
+         // output frames are 40 ms = one input frame: back to the original timeline
+         let tk: Vec<Token> = tk.iter().map(|t| Token { frame: map[(t.frame as usize).min(map.len() - 1)] as u32, ..*t }).collect();
+-        let all = words(&self.m.asr.pieces, &tk, 0.0);
++        let all = lang_words(&self.m.asr.pieces, &tk, 0.0, &self.m.asr.langs[self.lang]);
+         let prev = core::mem::take(&mut self.open);
+         // the left context's own words are dropped
+         let o0 = self.open0 as f64 / SR as f64 - 0.02;
+diff -ru a/src/text.rs b/src/text.rs
+--- a/src/text.rs	2026-12-29 23:17:20
++++ b/src/text.rs	2026-12-29 23:17:20
+@@ -1,4 +1,4 @@
+-//! Words out of tokens, and the demo's text touches: sentence ends, capitals, paired quotes.
++//! Words out of tokens, and the demo's text touches: sentence ends, capitals, paired quotes. (Modified from the original tinyasr for Japanese: see CHANGES.md.)
+ 
+ #[cfg(not(feature = "std"))]
+ use crate::compat::F64Ext;
+@@ -46,6 +46,13 @@
+     }
+     out.retain(|w| !w.w.is_empty());
+     out
++}
++
++/// [`words`], already cut into characters for a language written without spaces, so that sentence ends, cuts and the
++/// left context work on characters and not on a whole phrase.
++pub fn lang_words(pieces: &[String], tk: &[Token], t0: f64, lang: &LangInfo) -> Vec<W> {
++    let ws = words(pieces, tk, t0);
++    if lang.units == Units::Char && lang.code.starts_with("ja") { units(ws, Units::Char) } else { ws }
+ }
+ 
+ /// Timed units inside words, as the model file says for the language ([`Units`]): whole words; one per character

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>使い方とプライバシー | もじほうだい</title>
+<meta name="description" content="もじほうだいの使い方、音声と文章の扱い、必要な環境について。">
+<meta name="theme-color" content="#f7f8f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141817" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top"><a href="./" class="button brand"><img src="icon.svg" alt="" width="28" height="28"><span>もじほうだい</span></a></header>
+<main class="doc">
+  <h1>使い方とプライバシー</h1>
+  <p>もじほうだいは、録音や動画を日本語の文章にする無料のサイトです。会員登録も、時間や回数の制限もありません。</p>
+
+  <h2>使い方</h2>
+  <ol>
+    <li>音声か動画のファイルを選びます。文章は、できたところから順に表示されます。待つ間も、音声を聞けます。</li>
+    <li>間違いは、文を押して直します。言葉を選ぶと、同じ間違いをまとめて置き換えたり、話者を変えたりできます（キーボードでは、選んだあとTabで操作へ移れます）。</li>
+    <li>「書き出す」から、Markdown、テキスト、字幕（SRT・VTT）、CSV、JSONで保存します。</li>
+  </ol>
+  <p>人名や専門用語は、「置き換え辞書」に登録しておくと自動で直ります。CSVファイルや表計算からの貼り付けで、まとめて登録できます。</p>
+
+  <h2>音声と文章の扱い</h2>
+  <ul>
+    <li>音声と文章は、お使いの端末の中だけで処理します。運営者にも、ほかの会社にも送りません。</li>
+    <li>音声は保存しません。文字起こしの結果（題名、文章、時刻、話者名、再生バーに出す波形の形）は新しいものから30件まで、置き換え辞書と設定もあわせて、お使いのブラウザに保存します。題名には、はじめにファイル名が入ります。</li>
+    <li>共用のパソコンでは、使い終わったら「最近の文字起こし」の「すべて削除」を押してください。辞書は「置き換え辞書」の画面で消せます。</li>
+    <li>ブラウザのデータを消したときや、長く使わなかったときに、保存した文章が消えることがあります。大事なものは書き出しておいてください。</li>
+    <li>広告や、見ている人を追跡する解析は入れていません。サイトの配信に使っているCloudflareには、一般のサイトと同じように、IPアドレスなどの接続の情報が伝わります。運営者は、Cloudflareが集計したアクセス数や国ごとの数を見ることがあります。</li>
+  </ul>
+
+  <h2>ダウンロードするデータ</h2>
+  <p>初めて使うときに約41 MB、話者を分けるときはさらに約79 MBをダウンロードします。2回目からは、ブラウザに保存したものを使います。端末の空き容量が足りないときや、ブラウザのデータを消したときは、もう一度ダウンロードします。通信量が気になるときは、Wi-Fiでお使いください。</p>
+
+  <h2>必要な環境</h2>
+  <p>新しい版のChrome、Edge、Safari、Firefoxで動くように作っています。時間や回数の制限はありませんが、長い録音は端末のメモリを多く使うので、パソコンをおすすめします。処理が終わるまで、タブを閉じずにお待ちください。</p>
+
+  <h2>知っておいてほしいこと</h2>
+  <ul>
+    <li>自動の文字起こしなので、間違いが含まれます。大事な内容は、音声を聞いて確かめてください。</li>
+    <li>話者は8人まで分けられます。人数が多い録音や、声が重なる録音では、うまく分かれないことがあります。</li>
+    <li>録音や公開には、話している人の了解を得てください。</li>
+    <li>このサイトは無保証で提供しています。予告なく変更したり、終了したりすることがあります。</li>
+  </ul>
+
+  <h2>ソースコードとライセンス</h2>
+  <p>もじほうだいはオープンソース（Apache License 2.0）です。<a href="https://github.com/mojihodai/mojihodai" target="_blank" rel="noopener">ソースコード</a>はGitHubで公開しています。中身を確かめたり、作り変えたりできます（<a href="source.tar.gz">このサイトで使っている版をダウンロード</a>）。<a href="LICENSE.txt">ライセンスの全文</a>と、<a href="THIRD_PARTY.txt">使用しているモデルとライブラリ</a>もご覧ください。</p>
+  <p><a href="./" class="button">文字起こしを始める</a></p>
+</main>
+</body>
+</html>
