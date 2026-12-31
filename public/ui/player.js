@@ -105,7 +105,7 @@ export function createPlayer({ onTime, onClock, onFail, onMove }) {
   audio.ontimeupdate = tick;
   audio.onplay = audio.onpause = () => { listen.check(); buttons(); tick(); };
   audio.onended = audio.onratechange = audio.onseeked = listen.check;
-  $("play").onclick = () => toggle(); $("clock").onclick = () => { release(); onClock(); }; $("back").onclick = () => seek(audio.currentTime - 5); $("fwd").onclick = () => seek(audio.currentTime + 5);
+  $("play").onclick = () => toggle(); $("clock").onclick = onClock; $("back").onclick = () => seek(audio.currentTime - 5); $("fwd").onclick = () => seek(audio.currentTime + 5);
   $("rate").value = store.get("rate") || "1"; if (!$("rate").value) $("rate").value = "1";
   $("rate").onchange = () => { audio.playbackRate = audio.defaultPlaybackRate = +$("rate").value; store.set("rate", $("rate").value); };
   const point = e => { const r = wave.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * duration); };

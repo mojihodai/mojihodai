@@ -154,10 +154,10 @@ function matchesShape(a, b, start, end) {
   return Math.min(xx, yy) >= n * 15 ** 2 && xy - x * y / n >= 0.96 * Math.sqrt(xx * yy);
 }
 
+const comparable = (duration, peaks) => Number.isFinite(duration) && duration > 19 && peaks?.length >= 380 && peaks.length <= BUCKETS;
 export function similarRecording({ duration, peaks }, pcm) {
   const samples = Math.round(duration * RATE);
-  if (!peaks || peaks.length < 380 || peaks.length > BUCKETS) return false;
-  if (!Number.isFinite(samples) || Math.min(samples, pcm.length) <= 19 * RATE || Math.abs(samples - pcm.length) > RATE / 2) return false;
+  if (!comparable(duration, peaks) || pcm.length <= 19 * RATE || Math.abs(samples - pcm.length) > RATE / 2) return false;
   // 再圧縮で前後に短い無音が加わっても、同じ幅の区間どうしで比べる。先頭のずれは前後100msまで。
   const step = samples / peaks.length;
   for (let ms = 0; ms <= 100; ms += 4) for (const shift of ms ? [ms * RATE / 1000, -ms * RATE / 1000] : [0]) {
@@ -166,4 +166,11 @@ export function similarRecording({ duration, peaks }, pcm) {
     if (matchesShape(peaks, next, start, end)) return true;
   }
   return false;
+}
+
+/** 分け直し用。古い履歴で波形の比較ができない場合は、不一致と区別する。 */
+export function recordingMatch(saved, pcm) {
+  if (saved.audioKey && saved.audioKey === audioKey(pcm)) return "same";
+  if (!saved.audioKey && !comparable(saved.duration, saved.peaks)) return "unknown";
+  return similarRecording(saved, pcm) ? "similar" : "different";
 }

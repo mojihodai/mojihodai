@@ -1,6 +1,7 @@
 // 書き出しの画面。形式と入れるものを選び、見てから、コピーかファイルに保存する。
 import { $, el, store, toast } from "./dom.js";
-import { fileName, toCsv, toJson, toMd, toSrt, toTxt, toVtt } from "../lib/export.js";
+import { RATE } from "../lib/audio.js";
+import { clock, fileName, toCsv, toJson, toMd, toSrt, toTxt, toVtt } from "../lib/export.js";
 
 const FORMATS = [
   ["md", "Markdown", "Notionや議事録に", { times: true }],
@@ -18,13 +19,14 @@ export function save(text, file, type = "text/plain") {
 
 export function createExport({ state, name, people, editor }) {
   let waiting = null; // 話者分けを待つ間だけ。履歴や「元に戻す」には残さない
-  const early = () => !!waiting && !state.names.length;
-  const filename = () => fileName(state.title, kind, !!waiting, state.names.length > 0);
+  const early = () => !!waiting && $("retrySave").hidden && !state.names.length;
+  const until = () => state.resume ? state.resume.offset / RATE : undefined;
+  const filename = () => fileName(state.title, kind, !!waiting, state.names.length > 0, until());
   let kind = FORMATS.some(f => f[0] === store.get("format")) ? store.get("format") : "md";
   const want = { extimes: store.get("extimes") !== "0", exnames: store.get("exnames") !== "0" }; // 選べない形式を見ても、選んだ内容は覚えておく
   const label = k => FORMATS.find(f => f[0] === k)[1];
   function make(k) {
-    const o = { times: want.extimes, speakers: want.exnames && state.names.length > 0, title: state.title, duration: state.duration, people: people() };
+    const o = { times: want.extimes, speakers: want.exnames && state.names.length > 0, title: state.title, duration: state.duration, until: until(), people: people() };
     return { md: toMd, txt: toTxt, srt: toSrt, vtt: toVtt, csv: toCsv, json: toJson }[k](state.ss, name, o);
   }
   async function copy(k) {
@@ -60,19 +62,20 @@ export function createExport({ state, name, people, editor }) {
     $("fulltext").value = "";
     if (fromWork && $("early").hidden && !$("export").open) $("openexport").focus();
   };
-  const open = () => { fromWork = !!waiting; editor.finish(); editor.hideSel(); $("exnotice").textContent = ""; show(); $("export").showModal(); };
+  const notice = () => state.resume ? `途中版（${clock(until())}まで）` : "";
+  const open = () => { fromWork = !!waiting; editor.finish(); editor.hideSel(); $("exnotice").textContent = notice(); show(); $("export").showModal(); };
   $("openexport").onclick = $("earlyexport").onclick = open;
   $("copy").onclick = $("earlycopy").onclick = () => copy(kind === "txt" ? "txt" : "md"); $("excopy").onclick = () => copy(kind);
   $("exsave").onclick = () => { save(make(kind), filename(), MIME[kind]); if (waiting) waiting.used = true; $("export").close(); toast("ダウンロードを始めました"); };
 
   function offer(run) { run.ready = null; toast("話者分けが終わりました", ["完成版を書き出す", open]); }
   return {
-    wait(initial) { waiting = { initial, ss: state.ss, used: false }; $("early").hidden = false; },
+    wait(initial) { waiting ??= { initial, ss: state.ss, used: false }; $("early").hidden = false; },
     finish() {
       if (!waiting) return; const run = waiting; waiting = null; $("early").hidden = true;
       const done = run.ss !== state.ss && state.names.length > 0;
       if ($("export").open) {
-        show(); $("exnotice").textContent = done ? "完成版に更新しました" : "話者分けは未完了です";
+        show(); $("exnotice").textContent = notice() || (done ? "完成版に更新しました" : "話者分けは未完了です");
       } else if (done && run.initial) { // 分け直しでは「元に戻す」を優先。コピーがあとから終わることもある
         run.ready = state.ss; if (run.used) offer(run);
       }

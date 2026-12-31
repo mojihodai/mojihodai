@@ -112,7 +112,9 @@ test("途中の位置だけ一覧に出し、同じ履歴を完成版で置き�
   const [row] = await h.list();
   assert.equal(row.offset, resume.offset);
   assert.ok(!("resume" in row));
-  await h.put(r);
-  assert.deepEqual(await h.get("a"), r);
+  const done = { ...r, audioKey: resume.key };
+  await h.put(done);
+  assert.deepEqual(await h.get("a"), done);
+  assert.ok(!("audioKey" in (await h.list())[0]));
   assert.deepEqual((await h.list()).map(x => [x.id, "offset" in x]), [["a", false], ["old", false]]);
 });

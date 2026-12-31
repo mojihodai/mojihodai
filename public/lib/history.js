@@ -43,12 +43,12 @@ export function createHistory({ idb } = {}) {
     }
   }
 
-  async function put({ id, title, duration, created, updated, ss, names, peaks, max, resume }) {
+  async function put({ id, title, duration, created, updated, ss, names, peaks, max, resume, audioKey }) {
     return run(stores, "readwrite", (summary, records) => {
       const chars = ss.reduce((n, s) => n + s.text.length, 0);
       const speakers = new Set(ss.map(s => s.speaker).filter(k => k >= 0)).size;
       summary.put({ id, title, duration, created, updated, chars, speakers, ...(resume ? { offset: resume.offset } : {}) });
-      records.put({ id, title, duration, created, updated, ss, names, peaks, ...(max ? { max } : {}), ...(resume ? { resume } : {}) });
+      records.put({ id, title, duration, created, updated, ss, names, peaks, ...(max ? { max } : {}), ...(resume ? { resume } : {}), ...(audioKey ? { audioKey } : {}) });
     });
   }
 

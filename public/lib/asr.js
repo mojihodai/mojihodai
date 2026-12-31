@@ -1,5 +1,5 @@
 import { watch } from "./timeout.js";
-import { fetchModels, forgetModels } from "./models.js";
+import { fetchModels, forgetModels, modelSize } from "./models.js";
 import { RATE } from "./audio.js";
 import { piece, split } from "./chunk.js";
 import { filler, missed, MIN_GAP, voiceLevel } from "./gaps.js";
@@ -35,6 +35,12 @@ export class Asr {
     }
   }
   stop() { this.gen = (this.gen || 0) + 1; this.w?.terminate(); this.w = null; this.cancel?.(); }
+  async finish() {
+    this.stop();
+    const g = this.gen;
+    // 次回もダウンロードせずに読めるときだけ、展開済みのモデルを手放す。
+    if (await modelSize(["asr", "vad"]) === 0 && g === this.gen) this.model = this.vad = null;
+  }
   call(msg, want, ms) {
     const w = this.w;
     return new Promise((ok, ng) => {

@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Asr } from "../public/lib/asr.js";
 import { Diarizer } from "../public/lib/diarize.js";
-import { audioKey, peaksOf, RATE, similarRecording } from "../public/lib/audio.js";
+import { audioKey, peaksOf, RATE, recordingMatch, similarRecording } from "../public/lib/audio.js";
 import { split } from "../public/lib/chunk.js";
-import { appendWords, sentences } from "../public/lib/transcript.js";
+import { appendWords, resumeSpeakers, sentences } from "../public/lib/transcript.js";
 import { applyRules, compile } from "../public/lib/dict.js";
 
 test("照合は長さと全体の中身で決める。同じ長さで途中や末尾だけ異なる音声を区別", () => {
@@ -34,6 +34,43 @@ test("波形の照合は音量や先頭の小さなずれを許し、逆再生�
   for (const x of [pcm.subarray(0, RATE * 19), new Int16Array(pcm.length), new Int16Array(pcm.length).fill(1000)]) {
     assert.ok(!similarRecording({ duration: x.length / RATE, peaks: peaksOf(x) }, x));
   }
+});
+
+test("分け直しは録音が一致、波形が近い、別録音、旧履歴で照合不能を区別", () => {
+  const pcm = Int16Array.from({ length: RATE * 30 }, (_, i) => (1000 + Math.floor(i / 800) * 7919 % 20000) * Math.sin(i / 7));
+  const old = { peaks: peaksOf(pcm), duration: 30 }, saved = { ...old, audioKey: audioKey(pcm) };
+  assert.equal(recordingMatch(saved, pcm), "same");
+  assert.equal(recordingMatch(saved, pcm.map(v => v / 2)), "similar");
+  assert.equal(recordingMatch(old, pcm), "similar");
+  for (const r of [saved, old]) {
+    assert.equal(recordingMatch(r, pcm.slice().reverse()), "different");
+    assert.equal(recordingMatch(r, pcm.subarray(2 * RATE)), "different");
+  }
+  assert.equal(recordingMatch({ duration: 30 }, pcm), "unknown");
+  const short = pcm.subarray(0, 5 * RATE);
+  assert.equal(recordingMatch({ duration: 5, peaks: peaksOf(short) }, short), "unknown");
+  assert.equal(recordingMatch({ duration: 5, audioKey: audioKey(short) }, short), "same");
+});
+
+test("再開時は直した文・単語・時刻を変えず、合計で最も長く重なる人を付ける", () => {
+  const prefix = [{ start: 0, end: 5, text: "校正済み。New York", words: [{ start: 0.2, end: 4.8, text: "元" }], speaker: -1 },
+    { start: 6, end: 7, text: "次。", words: [], speaker: -1 }];
+  const turns = [{ start: 0, end: 2, speaker: 1 }, { start: 2, end: 3.6, speaker: 0 }, { start: 3.8, end: 5, speaker: 0 }, { start: 6, end: 7, speaker: 1 }];
+  const original = structuredClone(prefix);
+  const r = resumeSpeakers(prefix, [{ speaker: 0 }], turns, []);
+  assert.deepEqual(r.ss, [{ ...prefix[0], speaker: 0 }, { ...prefix[1], speaker: 1 }, { speaker: 0 }]);
+  assert.deepEqual(r.names, ["", ""]);
+  assert.deepEqual(prefix, original);
+});
+
+test("再開を繰り返しても手で割り当てた話者と名前を保ち、統合した話者を続きに引き継ぐ", () => {
+  const prefix = [1, 1, -1, 0].map((speaker, i) => ({ speaker, start: i, end: i + 1 }));
+  const turns = prefix.map((s, i) => ({ ...s, speaker: [0, 1, 0, 2][i] }));
+  const rest = [2, 1, 3].map(speaker => ({ speaker }));
+  const r = resumeSpeakers(prefix, rest, turns, ["甲", "乙"]);
+  assert.deepEqual(r.names, ["甲", "乙", ""]);
+  assert.deepEqual(r.ss.map(s => s.speaker), [1, 1, 1, 0, 0, 1, 2]);
+  assert.deepEqual(resumeSpeakers(r.ss.slice(0, 4), rest, turns, ["甲", "乙"]), r);
 });
 
 test("無音の位置が変わっても保存した境目から区切る。残りが19秒以下でも元と同じ", () => {

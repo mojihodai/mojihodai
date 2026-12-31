@@ -57,6 +57,41 @@ export function sentences(raw, turns = null, duration = Infinity) {
   return out.map(s => ({ start: s.words[0].start, end: Math.min(duration, Math.max(s.words.at(-1).end, s.words[0].start + 0.1)), speaker: s.speaker, words: s.words, text: textOf(s.words) }));
 }
 
+/** 途中で直した範囲は文を作り直さず、最も長く重なる話者を補う。 */
+export function resumeSpeakers(prefix, rest, turns, names) {
+  const ts = turns.toSorted((a, b) => a.start - b.start), heard = assign(prefix, ts);
+  const votes = new Map(), ids = new Map();
+  let from = 0;
+  for (const [i, s] of prefix.entries()) {
+    while (from < ts.length && ts[from].end <= s.start) from++;
+    const times = new Map(); let best = 0;
+    for (let j = from; j < ts.length && ts[j].start < s.end; j++) {
+      const t = ts[j], overlap = Math.min(s.end, t.end) - Math.max(s.start, t.start);
+      if (overlap <= 0) continue;
+      const sum = (times.get(t.speaker) || 0) + overlap;
+      times.set(t.speaker, sum);
+      if (sum > best) { best = sum; heard[i] = t.speaker; }
+    }
+    if (s.speaker < 0 || heard[i] < 0) continue;
+    // 同じ人にまとめた複数の話者は、続きでも同じ番号にする。
+    const row = votes.get(heard[i]) || new Map();
+    row.set(s.speaker, (row.get(s.speaker) || 0) + best);
+    votes.set(heard[i], row);
+  }
+  for (const [k, row] of votes) ids.set(k, [...row].sort((a, b) => b[1] - a[1])[0][0]);
+  const next = names.slice();
+  function labeled(s, k) {
+    if (k < 0) return s;
+    if (!ids.has(k)) ids.set(k, next.push("") - 1);
+    return { ...s, speaker: ids.get(k) };
+  }
+  const ss = prefix.map((s, i) => s.speaker >= 0 ? s : labeled(s, heard[i])).concat(rest.map(s => labeled(s, s.speaker)));
+  // 声のない区間は通常の話者分けと同じく、前の文、なければ次の文に合わせる。
+  for (let i = 1; i < ss.length; i++) if (ss[i].speaker < 0) ss[i] = { ...ss[i], speaker: ss[i - 1].speaker };
+  for (let i = ss.length - 2; i >= 0; i--) if (ss[i].speaker < 0) ss[i] = { ...ss[i], speaker: ss[i + 1].speaker };
+  return { ss, names: next };
+}
+
 /** 画面と文書用の段落: 同じ話者の続いた文 */
 export function paragraphs(ss, { gap = 2, chars = 160 } = {}) {
   const out = []; let n = 0;

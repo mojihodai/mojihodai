@@ -73,10 +73,10 @@ function markdown(text) {
 
 const label = s => markdown((s || "").trim().replace(/[\r\n]+/g, " "));
 
-export function toMd(ss, name, { title, duration, times = true, speakers = true, people = [] } = {}) {
+export function toMd(ss, name, { title, duration, until, times = true, speakers = true, people = [] } = {}) {
   const lines = ["# " + (label(title).replace(/ (#+)$/, " \\$1") || "文字起こし")];
   const info = [];
-  if (Number.isFinite(duration)) info.push("- 長さ: " + clock(duration));
+  if (Number.isFinite(duration)) info.push("- 長さ: " + (Number.isFinite(until) ? `録音 ${clock(duration)}／文字起こし ${clock(until)}まで` : clock(duration)));
   if (speakers && people.length) info.push("- 話者: " + people.map(label).join("、"));
   if (info.length) lines.push(info.join("\n"));
   for (const p of paragraphs(ss)) {
@@ -102,8 +102,13 @@ function shorten(text, bytes) {
   return out.replace(/[.\s]+$/, "");
 }
 
-export function fileName(title, ext, early = false, split = false) {
-  const mark = early ? (split ? "（分け直し前）" : "（話者分け前）") : "";
+export function fileName(title, ext, early = false, split = false, until) {
+  let mark = early ? (split ? "（分け直し前）" : "（話者分け前）") : "";
+  if (Number.isFinite(until)) {
+    title = title.replace(/（途中まで）$/, "");
+    const time = clock(until).replace(/:(\d\d)$/, "分$1秒").replace(":", "時間");
+    mark = `（途中・${time}まで）` + mark;
+  }
   const ending = shorten(cleanName(ext), 239 - encoder.encode(mark).length);
   const suffix = mark + (ending ? "." + ending : "");
   const limit = 255 - encoder.encode(suffix).length;

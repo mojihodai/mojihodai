@@ -62,6 +62,17 @@ test("話者分け前の印は題名を短くしても拡張子の手前に残�
   assert.ok(Buffer.byteLength(fileName("", "あ".repeat(100), true)) <= 255);
 });
 
+test("途中版は題名によらず時刻を付け、Markdown 以外の中身を変えない", () => {
+  const opts = { title: "会議", duration: 92.16, until: 34.99 };
+  for (const title of ["会議", "会議（途中まで）"]) {
+    assert.equal(fileName(title, "md", false, false, opts.until), "会議（途中・00分34秒まで）.md");
+  }
+  const long = fileName("会議😀".repeat(200), "srt", true, true, 3725);
+  assert.ok(long.endsWith("（途中・1時間02分05秒まで）（分け直し前）.srt") && Buffer.byteLength(long) <= 255);
+  assert.match(toMd(ss, name, opts), /- 長さ: 録音 01:32／文字起こし 00:34まで\n/);
+  for (const format of [toTxt, toSrt, toVtt, toCsv, toJson]) assert.equal(format(ss, name, opts), format(ss, name));
+});
+
 test("字幕は重ならず、濁点だけを次に送らない", () => {
   const w = (text, start, end) => ({ text, start, end, join: true }), s = (speaker, ...words) => ({ speaker, words, start: words[0].start, end: words.at(-1).end, text: words.map(x => x.text).join("") });
   const near = cues([s(0, w("そ", 0.02, 0.06)), s(1, w("れ", 0.06, 0.1)), s(0, w("で", 0.1, 0.1)), s(1, w("は", 0.1, 0.5))]);

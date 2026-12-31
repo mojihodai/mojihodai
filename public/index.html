@@ -135,11 +135,13 @@
     <progress id="bar" max="1" aria-label="進み具合"></progress>
     <div class="row"><span id="status"></span><span id="left" class="sub"></span></div>
     <div id="nextstep" class="sub" hidden>このあと、話者分けにも時間がかかります。</div>
-    <div id="cancelnote" class="sub" hidden>自動保存中です。閉じても同じ録音で再開できます。</div>
+    <div id="cancelnote" class="sub" role="status" hidden>自動保存中です。閉じても同じ録音で再開できます。</div>
     <div id="early" hidden>
       <span class="sub">文字起こし完了。<wbr>先に書き出せます</span>
       <button type="button" id="earlycopy">コピー</button>
+      <button type="button" id="retrySave" hidden>もう一度保存</button>
       <button type="button" id="earlyexport" class="main" aria-haspopup="dialog">書き出す</button>
+      <button type="button" id="skipSave" hidden>このまま話者を分ける</button>
     </div>
   </section>
 
