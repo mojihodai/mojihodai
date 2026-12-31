@@ -1,6 +1,5 @@
 // 置き換え辞書の画面と、その場での置き換え
-import { $, el, icon, num, place, store, toast } from "./dom.js";
-import { clock } from "../lib/export.js";
+import { $, el, icon, num, store, toast } from "./dom.js";
 import { retime } from "../lib/transcript.js";
 import { applyRules, compile, keyOf, matches, mergeRules, parseRules, readTable, splitFrom, toCsv } from "../lib/dict.js";
 
@@ -140,54 +139,20 @@ export function createDict({ state, change, editor, download }) {
   $("startdict").onclick = () => { show(); $("bulkfile").focus({ preventScroll: true }); };
   addEventListener("storage", e => { if (e.key === KEY) sync(); });
 
-  /* ---- その場で置き換える ---- */
-  const one = () => { const from = $("fixfrom").value.trim(); return from ? compile([{ from, to: $("fixto").value.trim() }]) : null; };
-  let spot = null, at = null, origin = null; // origin: 閉じたあとフォーカスを戻す文(なければ上の「置き換え」)。 spot: 本文で選んだ所 { i, start, end, text }。「この箇所だけ」に使う
-  $("fixkeep").checked = store.get("fixkeep") === "1";
-  function preview() {
-    const c = one(), from = $("fixfrom").value.trim(), to = $("fixto").value.trim(), keep = $("fixkeep").checked, found = []; let count = 0;
-    if (c) for (const s of state.ss) for (const m of matches(s.text, c)) { count++; if (found.length < 4) found.push([s, m]); }
-    editor.mark(c && (t => matches(t, c)));
-    $("fixinfo").textContent = !c ? "本文の言葉を選んでから開くと、ここに入ります。" : count ? `${num(count)}か所見つかりました。` : "この文字起こしには見つかりませんでした。";
-    $("fixlist").replaceChildren(...found.map(([s, m]) => el("li", {}, el("span", { className: "time", textContent: clock(s.start) }), el("span", {}, (m.start > 10 ? "…" : "") + s.text.slice(Math.max(0, m.start - 10), m.start), el("mark", { textContent: s.text.slice(m.start, m.end) }), s.text.slice(m.end, m.end + 14) + (s.text.length > m.end + 14 ? "…" : "")))), ...(count > found.length ? [el("li", { className: "sub", textContent: `ほか${num(count - found.length)}か所` })] : []));
-    $("fixgo").disabled = !c || !to || from === to || (!count && !keep);
-    $("fixgo").textContent = count ? `${num(count)}か所${count > 1 ? "すべて" : "を"}置き換える` : keep ? "辞書に登録する" : "置き換える";
-    $("fixwipe").hidden = !count || !!to; $("fixwipe").textContent = `${num(count)}か所から消す`;
-    $("fixone").hidden = !(spot && count > 1 && to && from !== to && from === spot.text);
-    if ($("fix").matches(":popover-open")) place($("fix"), at);
-  }
-  function openFix(text = "", rect = $("openfix").getBoundingClientRect(), p = null) {
-    spot = null; if (p?.text && p.a === p.b) { const t = state.ss[p.a].text, start = p.from + (t.slice(p.from).length - t.slice(p.from).trimStart().length); if (t.startsWith(p.text, start)) spot = { i: p.a, start, end: start + p.text.length, text: p.text }; }
-    at = rect; origin = p ? p.a : null; $("fixfrom").value = text; $("fixto").value = ""; $("fix").showPopover(); preview(); $(text ? "fixto" : "fixfrom").focus({ preventScroll: true });
-  }
-  $("fixfrom").oninput = $("fixto").oninput = preview; $("fixkeep").onchange = () => { store.set("fixkeep", $("fixkeep").checked ? "1" : "0"); preview(); }; $("fixclose").onclick = () => $("fix").hidePopover();
-  $("fix").addEventListener("toggle", e => { if (e.newState !== "closed") return; editor.mark(null); if ([document.body, $("result")].includes(document.activeElement) || $("fix").contains(document.activeElement)) origin === null ? $("openfix").focus() : editor.focus(origin); });
-  $("fixwipe").onclick = () => { const from = $("fixfrom").value.trim(); $("fix").hidePopover(); replace({ from, to: "" }, false); };
-  $("fix").onsubmit = e => { e.preventDefault(); if ($("fixgo").disabled) return; const from = $("fixfrom").value.trim(), to = $("fixto").value.trim(); $("fix").hidePopover(); replace({ from, to }, $("fixkeep").checked); };
-  $("fixone").onclick = () => {
-    const { i, start, end, text } = spot || {}, s = state.ss[i]; if (!s || s.text.slice(start, end) !== text) return $("fix").hidePopover(); const from = $("fixfrom").value.trim(), to = $("fixto").value.trim(), also = $("fixkeep").checked ? add([{ from, to }]).undo : null; $("fix").hidePopover();
-    const mark = change(() => { state.ss = state.ss.with(i, retime(s, s.text.slice(0, start) + to + s.text.slice(end))); }, { also });
-    toast(`1か所を「${to}」に置き換えました${also ? kept_() : ""}`, ["元に戻す", () => change.undoIf(mark)]);
-  };
-  $("fix").addEventListener("keydown", e => { // Tab は小窓の中を回る
-    if (e.key !== "Tab") return; const all = [...$("fix").querySelectorAll("input, button")].filter(x => !x.disabled && !x.hidden), a = all[0], z = all.at(-1); if (document.activeElement === (e.shiftKey ? a : z)) { e.preventDefault(); (e.shiftKey ? z : a).focus(); }
-  });
-  $("fix").addEventListener("keydown", e => { if (e.key === "Enter" && e.target === $("fixfrom") && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("fixto").focus(); } });
-  let kept = null; $("openfix").onpointerdown = () => (kept = editor.picked());
-  $("openfix").onclick = () => { const p = kept || editor.picked(); kept = null; editor.finish(); editor.hideSel(); openFix(p?.text && p.text.length <= 40 ? p.text : "", undefined, p); };
-
-  /** 1 つの言葉を今の文字起こし全体で置き換える */
-  function replace(rule, keep) {
-    const r = applyRules(state.ss, compile([rule])), also = keep ? add([rule]).undo : null, mark = r.count ? change(() => { state.ss = r.ss; }, { also }) : null;
+  /** 今の一致だけ、または文字起こし全体を置き換える */
+  function replace(rule, keep, hit) {
+    let r;
+    if (hit) {
+      const { i, start, end } = hit, s = state.ss[i];
+      r = { count: 1, ss: state.ss.with(i, retime(s, s.text.slice(0, start) + rule.to + s.text.slice(end))) };
+    } else r = applyRules(state.ss, compile([rule]));
+    const also = keep ? add([rule]).undo : null, mark = r.count ? change(() => { state.ss = r.ss; }, { also }) : null;
     toast(r.count ? `${num(r.count)}か所${rule.to ? `を「${rule.to}」に置き換えました` : `から「${rule.from}」を消しました`}${keep ? kept_() : ""}` : `「${rule.from}」を辞書に登録しました${lost ? kept_() : ""}`, ["元に戻す", () => (mark ? change.undoIf(mark) : also?.())]);
   }
 
-  // 画面の回転や、画面上のキーボードで大きさが変わったとき
-  for (const t of [window, window.visualViewport]) t?.addEventListener("resize", () => { if ($("fix").matches(":popover-open")) place($("fix"), origin === null ? $("openfix").getBoundingClientRect() : at); });
-
   badge();
   return {
-    openFix, close: () => { spot = null; $("fix").hidePopover(); }, refresh: () => $("dict").open && counts(), get compiled() { return made; }, apply: ss => applyRules(ss, made).ss,
+    replace, refresh: () => $("dict").open && counts(), get compiled() { return made; }, apply: ss => applyRules(ss, made).ss,
     /** 手で直した言葉がほかにもあれば、まとめて直すことを提案する */
     offer(rule) {
       if (!rule || rules.some(r => r.from === rule.from && r.to === rule.to)) return; const c = compile([rule]), n = state.ss.reduce((k, s) => k + matches(s.text, c).length, 0);

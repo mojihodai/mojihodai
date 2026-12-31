@@ -1,4 +1,4 @@
-import { keyOf } from "./dict.js";
+import { compile, keyOf, matches } from "./dict.js";
 import { complex } from "./edit.js";
 
 // 辞書と同じ英数字に加え、空白やカナの幅も揃える。丸数字などはそのまま。
@@ -32,6 +32,15 @@ export function search(ss, query) {
       if (ok) hits.push({ i, start, end });
       a = value.indexOf(q, ok ? b : a + 1);
     }
+  });
+  return hits;
+}
+
+/** 辞書と同じ規則で、実際に置き換わる所だけを返す。 */
+export function replacementHits(ss, rule) {
+  const hits = [], c = compile([rule]);
+  if (c.root.size) ss.forEach(({ text }, i) => {
+    for (const { start, end } of matches(text, c)) hits.push({ i, start, end });
   });
   return hits;
 }

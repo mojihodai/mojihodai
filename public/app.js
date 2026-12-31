@@ -17,7 +17,7 @@ import { createExport, save } from "./ui/export.js";
 
 if (!globalThis.DecompressionStream || !globalThis.WebAssembly || !globalThis.Worker || !globalThis.ResizeObserver ||
     !Array.prototype.with || !Array.prototype.toSpliced || !Array.prototype.toSorted || !Array.prototype.at ||
-    !$("fix").showPopover || !$("fix").hidePopover || !$("export").showModal || !$("export").close || !("inert" in HTMLElement.prototype)) {
+    !$("toasts").showPopover || !$("toasts").hidePopover || !$("export").showModal || !$("export").close || !("inert" in HTMLElement.prototype)) {
   throw Object.assign(new Error("未対応のブラウザです"), { unsupported: true });
 }
 
@@ -30,7 +30,7 @@ const state = { id: null, title: "", duration: 0, created: 0, ss: [], names: [],
 let file = null, attached = null, busy = false, job = 0, pending = null; // pending: 前回の保存から認識が済んだ分
 const name = k => (k < 0 || k === undefined ? "" : state.names[k] || `話者${k + 1}`);
 /** 画面を切り替える。前の文字起こしに対して開いていた画面は、別の文字起こしに効かないように閉じる */
-const view = v => { hush(); editor.hideSel(); dict.close(); if (document.body.dataset.view !== "work") for (const d of document.querySelectorAll("dialog[open]")) d.close(); document.body.dataset.view = v; }; // 待つ間に開いた辞書は、入力の途中かもしれないので閉じない
+const view = v => { hush(); editor.hideSel(); if (document.body.dataset.view !== "work") for (const d of document.querySelectorAll("dialog[open]")) d.close(); document.body.dataset.view = v; }; // 待つ間に開いた辞書は、入力の途中かもしれないので閉じない
 let visit = 0; // 開く・戻る・始めるのたびに進める。待っている間に別の操作が始まったら、古い方は何もしない
 
 /* ---- 変更と取り消し ---- */
@@ -112,7 +112,7 @@ async function leave(ask) {
 
 /* ---- 部品 ---- */
 const player = createPlayer({ onTime: (t, on) => editor.now(t, on), onClock: () => editor.reveal(), onMove: () => editor.resume(), onFail: () => { if (busy) { dock(false); return; } settle(); editor.render(); if (attached && !attached.approved) checkLength(NaN); else people(); } });
-const editor = createEditor({ state, name, change, player, openFix: (...a) => dict.openFix(...a), learn: (a, b) => dict.offer(suggest(a, b)) });
+const editor = createEditor({ state, name, change, player, replace: (...a) => dict.replace(...a), learn: (a, b) => dict.offer(suggest(a, b)) });
 const dict = createDict({ state, change, editor, download: (text, f) => save(text, f, "text/csv") });
 const people_ = () => [...new Set(state.ss.map(s => s.speaker))].filter(k => k >= 0).sort((a, b) => a - b).map(name);
 const output = createExport({ state, name, people: people_, editor });
@@ -178,7 +178,7 @@ function status(text, done = null, measure = false, from = 0) {
 const say = text => ($("say").textContent = text);
 const pct = d => `${Math.floor(d * 100)}%`, mb = n => (n / 1e6).toFixed(0), loading = (what, put) => (a, b) => put(`${what}をダウンロードしています ${mb(a)}${b ? ` / ${mb(b)}` : ""} MB`, b ? a / b : null);
 function setBusy(b) {
-  busy = b; document.body.classList.toggle("busy", b); for (const id of ["home", "file", "attach", "resume", "resplit", "recount", "title", "undo", "opensearch", "openfix", "copy", "openexport"]) $(id).disabled = b;
+  busy = b; document.body.classList.toggle("busy", b); for (const id of ["home", "file", "attach", "resume", "resplit", "recount", "title", "undo", "opensearch", "copy", "openexport"]) $(id).disabled = b;
   $("body").inert = b && state.ss.length > 0; // 分け直しの間に直した内容が消えないように
   if (!b) { $("cancelnote").hidden = $("nextstep").hidden = true; output.finish(); $("undo").disabled = !past.length; document.title = TITLE; } b ? awake() : lock?.release().catch(() => {});
 }
@@ -445,7 +445,7 @@ $("clearall").onclick = async () => { if (!confirm("最近の文字起こしを�
   if (left) toast(`別のタブで開いている${left}件は残しました。`); recent(); };
 /** 何も開いていない最初の画面にする */
 function blank() {
-  player.open(null); editor.clear(); reset(); Object.assign(state, { id: null, ss: [], names: [], peaks: null, audioKey: null, max: 0, resume: null }); $("error").hidden = true; own(null); player.show(state); for (const id of ["preview", "exname", "exnotice", "workname", "names", "fixlist"]) $(id).replaceChildren(); for (const id of ["title", "fixfrom", "fixto"]) $(id).value = ""; unsaved = false; file = null; diar.result = null; view("start"); opts();
+  player.open(null); editor.clear(); reset(); Object.assign(state, { id: null, ss: [], names: [], peaks: null, audioKey: null, max: 0, resume: null }); $("error").hidden = true; own(null); player.show(state); for (const id of ["preview", "exname", "exnotice", "workname", "names"]) $(id).replaceChildren(); $("title").value = ""; unsaved = false; file = null; diar.result = null; view("start"); opts();
 }
 async function home() {
   if (busy || !(await leave("今の文字起こしは保存できていません。閉じますか？"))) return;

@@ -7,7 +7,7 @@ import { setSpeaker } from "../lib/edit.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-export function createEditor({ state, name, change, player, openFix, learn }) {
+export function createEditor({ state, name, change, player, replace, learn }) {
   const out = $("out"), sel = $("sel"); let spans = [], drafts = [], editing = null, current = -1, pointer = false, timer;
 
   /* ---- 表示 ---- */
@@ -182,8 +182,8 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
     const a = spans[h.a]?.firstChild, b = spans[h.b]?.firstChild; if (a && b) { const r = document.createRange(); r.setStart(a, Math.min(h.from, a.length)); r.setEnd(b, Math.min(h.to, b.length)); getSelection().removeAllRanges(); getSelection().addRange(r); } } });
   sel.addEventListener("focusout", ev => { if (held && !sel.contains(ev.relatedTarget)) hideSel(); });
   function showSel() {
-    const p = picked(); if (!p || $("fix").matches(":popover-open")) return hideSel();
-    $("selfix").hidden = !p.text || p.text.length > 40; $("selplay").hidden = !player.ready; $("selwho").hidden = !state.names.length;
+    const p = picked(); if (!p) return hideSel();
+    $("selfix").hidden = !p.text || [...p.text].length > 40; $("selplay").hidden = !player.ready; $("selwho").hidden = !state.names.length;
     $("selwho").replaceChildren(el("span", { className: "sub", textContent: "話者を変える" }), ...state.names.map((_, k) => el("button", { type: "button", className: `chip k${k % 8}`, textContent: name(k), title: `${name(k)}にする`, onclick: () => assign(k) })), el("button", { type: "button", className: "chip", textContent: "新しい話者", onclick: () => assign("new") }));
     sel.hidden = false; if (!usable()) return hideSel(); place(sel, p.rect);
   }
@@ -194,7 +194,7 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
   addEventListener("scroll", () => { if (!sel.hidden && !held) { const p = picked(); p ? place(sel, p.rect) : hideSel(); } }, { passive: true });
   addEventListener("resize", () => { if (sel.hidden) return; const p = target(), r = !held && p?.rect; if (!p || (r && (r.bottom < 0 || r.top > innerHeight))) hideSel(); else place(sel, p.rect); });
   sel.onpointerdown = ev => ev.preventDefault(); // 選択を残す
-  $("selfix").onclick = () => { const p = target(); if (!p) return; finish(); hideSel(); openFix(p.text, p.rect, p); };
+  $("selfix").onclick = () => { const p = target(); if (p) finder.show(p, true); };
   $("selplay").onclick = () => { const p = target(), keys = !!held; if (!p) return; hideSel(); if (keys) focus(p.a); const s = state.ss[p.a]; player.play(s.words.length && p.from ? timeAt(s, p.from) : s.start); };
   const timeAt = (s, at) => { let n = 0; for (const w of s.words) { if (w.space && n) n++; if (n + w.text.length > at) return w.start; n += w.text.length; } return s.start; };
 
@@ -208,24 +208,16 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
     }
     CSS.highlights.set(key, layer); return true;
   }
-  const finder = createSearch({ state, player, editor: {
+  const finder = createSearch({ state, player, replace, editor: {
     picked, finish, hideSel, area, highlight, span: i => spans[i],
     move(dy) { hand = performance.now(); away = true; scrollBy({ top: dy, behavior: "instant" }); },
   } });
   window.visualViewport?.addEventListener("resize", showCaret);
 
   return {
-    closeSearch: finder.close, render, draft, finish, now, picked, hideSel, focus, clear: () => { finish(); spans = []; drafts = []; current = -1; at = null; away = false; $("tonow").hidden = true; out.replaceChildren(); },
+    closeSearch: finder.close, render, draft, finish, now, hideSel, clear: () => { finish(); spans = []; drafts = []; current = -1; at = null; away = false; $("tonow").hidden = true; out.replaceChildren(); },
     /** 再生中の文を画面に出す */
     reveal, resume, following: () => follow && !away && !!at && !player.audio.paused,
     get editing() { return !!editing; },
-    /** 置き換える所を本文に色で示す */
-    mark(find) {
-      const hits = [];
-      if (find && globalThis.CSS?.highlights) for (let i = 0; i < spans.length && hits.length < 20000; i++) {
-        for (const m of find(spans[i].textContent)) hits.push({ i, ...m });
-      }
-      highlight("find", hits);
-    },
   };
 }
