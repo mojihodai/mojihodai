@@ -101,3 +101,18 @@ test("容量不足で確定できなかった場合に古い履歴を失わな�
   assert.deepEqual(await h.get("a"), record("a", 1));
   assert.equal(await h.get("b"), undefined);
 });
+
+test("途中の位置だけ一覧に出し、同じ履歴を完成版で置き換える。旧形式にも戻せる", async () => {
+  const h = createHistory({ idb: fakeIdb() }), old = record("old", 1), r = record("a", 2);
+  const resume = { offset: 160000, last: 9.72, level: -24.7, id: 2, key: "照合", diar: true };
+  await h.put(old);
+  await h.put({ ...r, max: 3, resume });
+  assert.deepEqual(await h.get("old"), old);
+  assert.deepEqual(await h.get("a"), { ...r, max: 3, resume });
+  const [row] = await h.list();
+  assert.equal(row.offset, resume.offset);
+  assert.ok(!("resume" in row));
+  await h.put(r);
+  assert.deepEqual(await h.get("a"), r);
+  assert.deepEqual((await h.list()).map(x => [x.id, "offset" in x]), [["a", false], ["old", false]]);
+});

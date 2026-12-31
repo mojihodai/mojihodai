@@ -21,8 +21,9 @@ function setup(t, send) {
 }
 
 for (const phase of ["init", "run"]) test(`話者分けの ${phase} で応答が途絶えたら 1 スレッドで一度だけやり直す`, async t => {
-  let timeout;
-  t.mock.method(globalThis, "setTimeout", (fn, ms) => { assert.equal(ms, 180000); timeout = fn; });
+  let timeout, now = 0;
+  t.mock.method(performance, "now", () => now);
+  t.mock.method(globalThis, "setTimeout", (fn, ms) => { assert.equal(ms, 1000); timeout = fn; });
   const { d, threads, run } = setup(t, (w, m, n) => {
     if (m.type === phase && n > 1) {
       if (phase === "run") {
@@ -30,7 +31,7 @@ for (const phase of ["init", "run"]) test(`話者分けの ${phase} で応答が
         w.onmessage({ data: { type: "progress", done: 0.5 } });
         assert.notEqual(timeout, first);
       }
-      timeout();
+      for (let i = 0; i < 180; i++) { now += 1000; timeout(); }
     } else w.onmessage({ data: { type: m.type === "init" ? "ready" : "result", frames: 42 } });
   });
   await run();

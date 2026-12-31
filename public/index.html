@@ -117,6 +117,7 @@
       <details open><summary>本当に無料ですか？</summary><p>はい、すべての機能が無料です。会員登録もカードの登録もないので、請求されることはありません。文字起こしの計算にお使いの端末の力を借りるため、サーバーの費用がほとんどかかりません。</p></details>
       <details><summary>音声はどこかに送られますか？</summary><p>いいえ。音声も文章も送りません。文字起こしは、すべてお使いのブラウザの中で行います。このサイトには、音声や文章を受け取る仕組みがそもそもありません。中身を確かめられるように、<a href="https://github.com/mojihodai/mojihodai" target="_blank" rel="noopener">プログラム</a>も公開しています。広告や、見ている人を追跡する解析も入れていません。</p></details>
       <details><summary>できた文章は、どこに残りますか？</summary><p>お使いのブラウザの中に、新しいものから30件まで残ります。運営者も見ることはできません。「最近の文字起こし」からいつでも消せます。音声は残しません。ブラウザのデータを消すと一緒に消えるので、大事なものは書き出しておいてください。</p></details>
+      <details><summary>途中で閉じても続けられますか？</summary><p>はい。文章ができると、途中経過をこのブラウザに自動で保存します。「最近の文字起こし」で途中の記録を開き、「続きから文字起こし」で同じ録音を選んでください。最後に保存したところから再開します。音声が少し違っても、長さと波形がよく似ていれば、確認してから再開できます。音声は保存しないので、元のファイルは残しておいてください。画面を消したり、ほかのアプリに移ったりすると、処理が止まることがあります。</p></details>
       <details><summary>会議や取材など、仕事でも使えますか？</summary><p>はい、自由にお使いください。商用利用も制限していません。録音するときは、話している人の了解と、勤め先のルールをご確認ください。</p></details>
       <details><summary>どのくらい長い録音まで使えますか？</summary><p>時間や回数の制限はありません。ただし、扱える長さは端末の性能によります。長い録音は、パソコンをおすすめします。</p></details>
       <details><summary>どのくらい時間がかかりますか？</summary><p>端末の性能や録音によって変わります。文字起こしだけで、パソコン（MacBook Pro）で1時間の録音に約2分かかった例があります。スマホでは、1時間の録音に20分ほどかかる見込みです。古い機種では、さらに長くかかることがあります。話者分けには別に時間がかかります。文字起こしが終われば、話者分けを待つ間に文章を先に書き出せます。</p></details>
@@ -128,11 +129,11 @@
   <section id="work" aria-labelledby="workname">
     <div class="head"><h2 id="workname"></h2><button type="button" id="cancel">中止</button></div>
     <ol id="steps"><li data-step="read">読み込み</li><li data-step="asr">文字起こし</li><li data-step="diar">話者分け</li></ol>
-    <p class="sub">この画面は開いたままに。<span id="waitplay" hidden>待つ間、音声を聞けます。</span></p>
+    <p class="sub">この画面を離れると、処理が止まることがあります。<span id="waitplay" hidden>待つ間、音声を聞けます。</span></p>
     <progress id="bar" max="1" aria-label="進み具合"></progress>
     <div class="row"><span id="status"></span><span id="left" class="sub"></span></div>
     <div id="nextstep" class="sub" hidden>このあと、話者分けにも時間がかかります。</div>
-    <div id="cancelnote" class="sub" hidden>中止しても、ここまでの文章は残ります</div>
+    <div id="cancelnote" class="sub" hidden>自動保存中です。閉じても同じ録音で再開できます。</div>
     <div id="early" hidden>
       <span class="sub">文字起こし完了。<wbr>先に書き出せます</span>
       <button type="button" id="earlycopy">コピー</button>
@@ -163,6 +164,10 @@
       </div>
     </details>
     <div id="body">
+      <div id="continuation" hidden>
+        <button type="button" id="resume" class="main" aria-describedby="resumehelp">続きから文字起こし</button>
+        <p id="resumehelp" class="sub"></p>
+      </div>
       <p id="guide" class="sub">文を押すと直せます。言葉を選ぶと置き換えられます。<span class="vh">キーボードでは、選んだあとTabで操作へ移れます。</span></p>
       <div id="out"></div>
     </div>

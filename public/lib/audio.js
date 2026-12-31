@@ -113,3 +113,57 @@ export async function decode(file, onProgress = () => {}) {
   if (pcm.length < RATE / 10) throw new Error("音声が短すぎるか、中身が空です。");
   return pcm;
 }
+
+// 同じ長さで、冒頭や無音部分だけが共通する別の録音もある。
+// 復号済みの全サンプルを一度だけ読み、照合用の短い値だけを残す。
+export function audioKey(pcm) {
+  let a = 2166136261, b = 5381;
+  for (let i = 0; i < pcm.length; i++) {
+    const sample = pcm[i];
+    a = Math.imul(a ^ sample, 16777619);
+    b = Math.imul(b, 33) + sample | 0;
+  }
+  return `${pcm.length}:${a}:${b}`;
+}
+
+const BUCKETS = 1600;
+/** 再生バーと照合用。各区間の音の大きさを0〜255にまとめる。 */
+export function peaksOf(pcm, n = Math.min(BUCKETS, Math.max(1, Math.floor(pcm.length / 800))), step = pcm.length / n, shift = 0) {
+  const raw = new Float32Array(n), k = Math.max(1, Math.floor(step / 400));
+  for (let i = 0; i < n; i++) {
+    let s = 0, c = 0;
+    const b = Math.min(pcm.length, Math.floor((i + 1) * step) + shift);
+    for (let j = Math.max(0, Math.floor(i * step) + shift); j < b; j += k) { s += pcm[j] * pcm[j]; c++; }
+    raw[i] = Math.sqrt(s / (c || 1));
+  }
+  const top = raw.toSorted()[Math.floor(n * 0.97)] || 1; // 一瞬の大きな音に引きずられないように
+  return Uint8Array.from(raw, v => Math.round(255 * Math.min(1, v / top) ** 0.7));
+}
+
+// 全体の相関だけでは、一部を別の音声に差し替えても高い値になる。連続8区間ごとの差も調べる。
+function matchesShape(a, b, start, end) {
+  const n = end - start;
+  let x = 0, y = 0, xx = 0, yy = 0, xy = 0, error = 0;
+  for (let i = start; i < end; i++) {
+    error += (a[i] - b[i]) ** 2;
+    if (i >= start + 8) error -= (a[i - 8] - b[i - 8]) ** 2;
+    if (error > 8 * 35 ** 2) return false;
+    x += a[i]; y += b[i]; xx += a[i] ** 2; yy += b[i] ** 2; xy += a[i] * b[i];
+  }
+  xx -= x * x / n; yy -= y * y / n;
+  return Math.min(xx, yy) >= n * 15 ** 2 && xy - x * y / n >= 0.96 * Math.sqrt(xx * yy);
+}
+
+export function similarRecording({ duration, peaks }, pcm) {
+  const samples = Math.round(duration * RATE);
+  if (!peaks || peaks.length < 380 || peaks.length > BUCKETS) return false;
+  if (!Number.isFinite(samples) || Math.min(samples, pcm.length) <= 19 * RATE || Math.abs(samples - pcm.length) > RATE / 2) return false;
+  // 再圧縮で前後に短い無音が加わっても、同じ幅の区間どうしで比べる。先頭のずれは前後100msまで。
+  const step = samples / peaks.length;
+  for (let ms = 0; ms <= 100; ms += 4) for (const shift of ms ? [ms * RATE / 1000, -ms * RATE / 1000] : [0]) {
+    const next = peaksOf(pcm, peaks.length, step, shift);
+    const start = Math.max(0, Math.ceil(-shift / step)), end = Math.min(peaks.length, Math.floor((pcm.length - shift) / step));
+    if (matchesShape(peaks, next, start, end)) return true;
+  }
+  return false;
+}

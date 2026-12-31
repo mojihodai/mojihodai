@@ -1,3 +1,4 @@
+import { watch } from "./timeout.js";
 import { fetchModels, forgetModels } from "./models.js";
 import { RATE } from "./audio.js";
 import { piece, split } from "./chunk.js";
@@ -37,8 +38,8 @@ export class Asr {
   call(msg, want, ms) {
     const w = this.w;
     return new Promise((ok, ng) => {
-      const end = f => v => { clearTimeout(t); if (this.w === w) this.cancel = null; f(v); }, yes = end(ok), no = end(ng);
-      const t = setTimeout(() => no(new Error("認識が応答しなくなりました")), ms);
+      const end = f => v => { cancelTimer(); if (this.w === w) this.cancel = null; f(v); }, yes = end(ok), no = end(ng);
+      const cancelTimer = watch(ms, () => no(new Error("認識が応答しなくなりました")));
       this.cancel = () => no(stopped());
       w.onmessage = ({ data: m }) => (m.type === want ? yes(m) : m.type === "error" && no(Object.assign(new Error(m.text), { inside: true })));
       w.onerror = e => no(new Error(e.message || "認識ワーカーが停止しました"));
@@ -59,9 +60,9 @@ export class Asr {
     this.heap = r.heap; const o = a / RATE - lead, fit = t => Math.min(b / RATE, Math.max(a / RATE, o + t));
     return r.words.map(w => ({ text: w.text, start: fit(w.start), end: fit(w.end), join: !!w.join, piece: id }));
   }
-  /** onWords(words, 済んだ割合): words は {text, start, end, join, piece}。時刻は録音の先頭からの秒 */
-  async run(pcm, onWords, { recover = true } = {}) {
-    let id = 0, last = 0, level = null; this.recovered = 0; this.skipped = []; this.bad = 0;
+  /** onWords(words, 済んだ割合, 再開位置): words は {text, start, end, join, piece}。時刻は録音の先頭からの秒 */
+  async run(pcm, onWords, { recover = true, resume = {} } = {}) {
+    let { id = 0, last = 0, level = null } = resume; this.recovered = 0; this.skipped = []; this.bad = 0;
     // from〜to 秒に声があるのに文字がなければ、そこだけ認識し直す。何か出たら残りの隙間も同じように調べる
     // room: 調べてよい長さの上限。毎回 0.3 秒以上短くするので必ず終わる(時刻が端に寄ると同じ区間を繰り返すため)
     const fill = async (from, to, room = Infinity) => {
@@ -76,11 +77,11 @@ export class Asr {
       if (to - from >= MIN_GAP) out.push(...await fill(from, to, room));
       return out;
     };
-    for (const [a, b] of split(pcm)) {
+    for (const [a, b] of split(pcm, resume.offset)) {
       const ws = await this.piece(pcm, a, b, id++), end = b / RATE; level = voiceLevel(pcm, ws) ?? level;
       // 塊の終わりの隙間は次の塊の頭とまとめて調べる。長く空いたら待たずに調べる
       const tail = ws.length ? ws.at(-1).end : last, now = b === pcm.length || end - tail > 6, out = await weave(ws, last, now ? end : tail);
-      last = now ? end : tail; onWords(out, b / pcm.length);
+      last = now ? end : tail; onWords(out, b / pcm.length, { offset: b, id, last, level });
     }
   }
 }

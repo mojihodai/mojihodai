@@ -2,15 +2,7 @@
 import { $, setIcon, store } from "./dom.js";
 import { clock } from "../lib/export.js";
 
-const BUCKETS = 1600;
-/** 録音全体を BUCKETS 個の音の大きさ(0〜255)にまとめる */
-export function peaksOf(pcm, n = Math.min(BUCKETS, Math.max(1, Math.floor(pcm.length / 800)))) {
-  const out = new Uint8Array(n), step = pcm.length / n; let top = 1; const raw = new Float32Array(n);
-  for (let i = 0; i < n; i++) { let s = 0, c = 0; const b = Math.floor((i + 1) * step), k = Math.max(1, Math.floor(step / 400)); for (let j = Math.floor(i * step); j < b; j += k) { s += pcm[j] * pcm[j]; c++; } raw[i] = Math.sqrt(s / (c || 1)); }
-  const sorted = [...raw].sort((a, b) => a - b); top = sorted[Math.floor(n * 0.97)] || 1; // 一瞬の大きな音に引きずられないように
-  for (let i = 0; i < n; i++) out[i] = Math.round(255 * Math.min(1, raw[i] / top) ** 0.7);
-  return out;
-}
+export { peaksOf } from "../lib/audio.js";
 
 export function createPlayer({ onTime, onClock, onFail, onMove }) {
   const audio = $("player"), wave = $("wave"), canvas = wave.firstElementChild, ctx = canvas.getContext("2d");

@@ -47,14 +47,14 @@ export function smooth(words, sp, { minSec = 0.3, minWords = 2, reach = 2 } = {}
 }
 
 /** @returns {{start, end, speaker, words, text}[]} 1 文ずつ */
-export function sentences(raw, turns = null) {
+export function sentences(raw, turns = null, duration = Infinity) {
   const words = clean(raw), sp = turns ? smooth(words, assign(words, turns)) : words.map(() => -1), out = []; let cur = null;
   words.forEach((w, i) => {
     const prev = words[i - 1];
     if (!cur || END.test(prev.text) || sp[i] !== cur.speaker || w.start - prev.end > 1.5) out.push((cur = { speaker: sp[i], words: [] }));
     cur.words.push(w);
   });
-  return out.map(s => ({ start: s.words[0].start, end: Math.max(s.words.at(-1).end, s.words[0].start + 0.1), speaker: s.speaker, words: s.words, text: textOf(s.words) }));
+  return out.map(s => ({ start: s.words[0].start, end: Math.min(duration, Math.max(s.words.at(-1).end, s.words[0].start + 0.1)), speaker: s.speaker, words: s.words, text: textOf(s.words) }));
 }
 
 /** 画面と文書用の段落: 同じ話者の続いた文 */
@@ -78,4 +78,15 @@ export function retime(s, text) {
   // 差し込む時間がほとんどなければ、文全体を均等に割り直す
   if (mid.length && d < 0.02) { const e = Math.max(0.1, s.end - s.start) / words.length; words.forEach((w, i) => { w.start = s.start + e * i; w.end = w.start + e; }); }
   return { ...s, words, text: text.trim() };
+}
+
+// 辞書は文ごとに一度だけ当てる。次の塊とつながり得る末尾の1文だけ、置き換え前の語から作り直す。
+// 末尾が辞書で丸ごと消える場合もあるので、戻る位置は置き換え後の文数で覚える。
+export function appendWords(ss, tail, words, apply, duration) {
+  const next = sentences(tail ? tail.words.concat(words) : words, null, duration);
+  const last = next.at(-1), open = last && !END.test(last.words.at(-1).text);
+  if (open) next.pop();
+  const out = (tail ? ss.slice(0, tail.at) : ss).concat(apply(next));
+  if (!open) return { ss: out, tail: null };
+  return { ss: out.concat(apply([last])), tail: { at: out.length, words: last.words } };
 }

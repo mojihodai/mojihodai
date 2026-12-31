@@ -1,3 +1,4 @@
+import { watch } from "./timeout.js";
 import { fetchModels, forgetModels } from "./models.js";
 import { segments } from "./sortformer.js";
 const names = ["diar", "diarGraph", "ort"];
@@ -27,15 +28,15 @@ export class Diarizer {
   }
   stop() { this.gen = (this.gen || 0) + 1; this.w?.terminate(); this.w = null; this.cancel?.(); }
   call(msg, want, onProgress) { // 失敗したワーカーは捨て、次に作り直す
-    const w = this.w; let t;
+    const w = this.w; let cancelTimer;
     return new Promise((ok, ng) => {
       // 27 秒分ごとに更新する。遅い端末でも録音全体の長さでは打ち切らない
-      const watch = () => { clearTimeout(t); t = setTimeout(() => ng(new Error("話者分離が応答しなくなりました")), 180000); }; watch();
+      const reset = () => { cancelTimer?.(); cancelTimer = watch(180000, () => ng(new Error("話者分離が応答しなくなりました"))); }; reset();
       this.cancel = () => ng(Object.assign(new Error("中止しました"), { aborted: true }));
-      w.onmessage = ({ data: m }) => { if (m.type === "progress") { watch(); onProgress?.(m.done); } else if (m.type === want) ok(m); else ng(Object.assign(new Error(m.text), { inside: true })); };
+      w.onmessage = ({ data: m }) => { if (m.type === "progress") { reset(); onProgress?.(m.done); } else if (m.type === want) ok(m); else ng(Object.assign(new Error(m.text), { inside: true })); };
       w.onerror = e => ng(new Error(e.message || "話者分離を起動できませんでした"));
       w.postMessage(msg, msg.weights ? [msg.weights, msg.graph, msg.wasm] : []);
-    }).finally(() => { clearTimeout(t); if (this.w === w) this.cancel = null; }).catch(e => { w.terminate(); if (this.w === w) this.w = null; throw Object.assign(e, { worker: true }); });
+    }).finally(() => { cancelTimer(); if (this.w === w) this.cancel = null; }).catch(e => { w.terminate(); if (this.w === w) this.w = null; throw Object.assign(e, { worker: true }); });
   }
   /** 録音全体を調べて結果を覚えておく。話者の区間は turns() で取り出す */
   async run(pcm, onProgress) { this.result = null; this.result = await this.call({ type: "run", pcm }, "result", onProgress); this.stop(); } // 終わったらメモリを返す
