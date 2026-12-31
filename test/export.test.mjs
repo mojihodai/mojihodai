@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sentences } from "../public/lib/transcript.js";
+import { retime, sentences } from "../public/lib/transcript.js";
 import { cues, toTxt, toMd, toSrt, toVtt, toCsv, toJson, fileName } from "../public/lib/export.js";
 
 const ss = sentences([{ text: "記録。", start: 12, end: 15 }]);
@@ -71,6 +71,25 @@ test("字幕は重ならず、濁点だけを次に送らない", () => {
   for (const c of ["👩‍💻", "🇯🇵"]) for (const n of [32, 33, 34, 35]) assert.ok(cues([s(0, ...[..."一".repeat(n) + c + "です。"].map((c, i) => w(c, i * 0.1, i * 0.1 + 0.1)))]).some(x => x.text.includes(c)));
   const tiny = cues([...[0, 0.01, 0.02, 0.03].map((t, i) => s(i % 2, w("あ", t, t + 0.01))), s(0, w("次", 0.04, 0.5))]);
   assert.equal(tiny.at(-1).start, 0.04);
+});
+
+test("字幕は同じ文の語尾だけを残さず、別の短い発話はそのままにする", () => {
+  const make = text => sentences([...text].map((text, i) => ({ text, start: i / 10, end: (i + 1) / 10, join: true })));
+  for (const text of ["あ".repeat(36) + "す。", "い".repeat(72) + "た。", "う".repeat(35) + "、ね。", "え".repeat(18) + "AI2026" + "お".repeat(14), "あ".repeat(35) + "😀。"]) {
+    const s = make(text), c = cues(s);
+    assert.equal(c.map(x => x.text).join(""), text);
+    assert.ok(c.every((x, i) => x.text.isWellFormed() && x.text.length <= 36 && x.text.length >= 4 && x.end > x.start && (!i || x.start >= c[i - 1].end)));
+    if (text.includes("AI")) assert.ok(c.some(x => x.text.includes("AI2026")));
+    for (const format of [toSrt, toVtt]) for (const x of c) assert.ok(format(s, () => "").includes(x.text));
+  }
+  const text = "あ".repeat(13) + "、" + "い".repeat(22) + "す。";
+  assert.equal(cues(make(text))[0].text, text.slice(0, 14));
+  assert.equal(cues(make(text + "はい。")).at(-1).text, "はい。");
+  assert.equal(cues(sentences([{ start: 0, end: 5, text }])).map(x => x.text).join(""), text);
+  const spaced = "あ".repeat(36) + " " + "a".repeat(42);
+  const lines = cues([retime(ss[0], spaced)]);
+  assert.equal(lines.map(x => x.text).join(""), spaced);
+  assert.ok(lines.every(x => x.text.trim() && x.text.length <= 36));
 });
 
 test("CSV: 数式と見なされる本文と話者名の前に ' を付ける", () => {

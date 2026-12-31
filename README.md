@@ -24,6 +24,8 @@
 
 初めて使うときに約 41 MB、話した人ごとに分けるときはさらに約 79 MB のデータをダウンロードします。2 回目からは、ブラウザに保存したものを使います。
 
+文字起こしの所要時間は端末や録音によって変わります。MacBook Pro（M5 Pro）の Chromium で、1 時間の録音に約 2 分かかった例があります。話者分けには別に時間がかかります。
+
 ## 苦手なこと
 
 - 固有名詞、小さい声、雑音の多い録音では、間違いが増えます
@@ -63,7 +65,7 @@ npm test
 | 読み込み | [mediabunny](https://github.com/Vanilagy/mediabunny) と WebCodecs で 16 kHz モノラルに変換 |
 | 区切り | 6〜12 秒ごとに、静かな所で分割 |
 | 文字起こし | [TinyASR](https://github.com/dkaraush/tinyasr) を日本語向けに変更したもの（WebAssembly） |
-| 抜けの補正 | 認識した単語の時刻と音量から、声がありそうなのに文字がない区間を探して認識し直す |
+| 抜けの補正 | 認識した単語の音量と、文字がない区間の静かな部分の音量を基に、声がありそうな所を認識し直す |
 | 話者の分離 | [Nemotron 3 Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) の 4bit 版（ONNX Runtime Web） |
 
 | 場所 | 中身 |

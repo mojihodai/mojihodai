@@ -21,8 +21,26 @@ export function missed(pcm, from, to, level = null) {
     let best = i, e = Infinity; for (; i < z; i++) { let s = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(d.length - 1, i + 2); k++) { s += d[k]; n++; } if (s / n < e) { e = s / n; best = i; } } return best;
   };
   const edge = Math.min(30, d.length >> 2), s = quiet(0, edge), z = quiet(d.length - edge, d.length) + 1;
+  const need = MIN_VOICE * RATE / HOP;
   let voice = 0; for (let i = s; i < z; i++) if (d[i] > min) voice++;
-  return voice * HOP >= MIN_VOICE * RATE ? [(a + s) * HOP, (a + z) * HOP] : null;
+  if (voice < need && (level === null || !softVoice(d, s, z, need))) return null;
+  return [(a + s) * HOP, (a + z) * HOP];
+}
+
+// 小さな声も拾う。上位20枠の最小値が -55 dB と「下位10%点 + 12 dB」を両方超えるか。
+// その値との差が12 dBを超える静かな枠を数えれば、長い空白でも全体を並べ替えずに済む。
+function softVoice(d, s, z, need) {
+  const top = new Float64Array(need).fill(-55);
+  for (let i = s; i < z; i++) {
+    if (d[i] <= top[0]) continue;
+    let j = 0;
+    while (j + 1 < need && top[j + 1] < d[i]) { top[j] = top[j + 1]; j++; }
+    top[j] = d[i];
+  }
+  if (top[0] <= -55) return false;
+  let quiet = 0;
+  for (let i = s; i < z; i++) if (d[i] + 12 < top[0]) quiet++;
+  return quiet > Math.floor((z - s) / 10);
 }
 
 /** 文字がない、または「うん」「えー」などだけか */

@@ -76,6 +76,7 @@
         <span class="hint"><span class="mouse">ここにドロップもできます。</span>MP3・M4A・WAV・MP4・MOVなど</span>
       </label>
       <p id="size" class="sub" role="status"></p>
+      <p id="estimate" class="sub">目安：1時間の録音で、パソコンは数分、スマホは20分ほど</p>
       <div id="who">
         <label class="line"><svg class="i" aria-hidden="true"><use href="#i-people"/></svg><span><strong>話した人ごとに分ける</strong><span class="sub">あとからでも分けられます</span></span><input type="checkbox" role="switch" id="diarize"></label>
         <label class="line" id="countbox" hidden><span><strong>最大人数</strong></span><select id="count"><option value="0">自動</option><option value="2">2人</option><option value="3">3人</option><option value="4">4人</option><option value="5">5人</option><option value="6">6人</option><option value="7">7人</option><option value="8">8人</option></select></label>
@@ -118,18 +119,20 @@
       <details><summary>できた文章は、どこに残りますか？</summary><p>お使いのブラウザの中に、新しいものから30件まで残ります。運営者も見ることはできません。「最近の文字起こし」からいつでも消せます。音声は残しません。ブラウザのデータを消すと一緒に消えるので、大事なものは書き出しておいてください。</p></details>
       <details><summary>会議や取材など、仕事でも使えますか？</summary><p>はい、自由にお使いください。商用利用も制限していません。録音するときは、話している人の了解と、勤め先のルールをご確認ください。</p></details>
       <details><summary>どのくらい長い録音まで使えますか？</summary><p>時間や回数の制限はありません。ただし、扱える長さは端末の性能によります。長い録音は、パソコンをおすすめします。</p></details>
-      <details><summary>どのくらい時間がかかりますか？</summary><p>計算はすべてお使いの端末で行うので、かかる時間は端末の性能で変わります。スマホで50分の音声を文字起こしするのに、話者分けを含めず12〜13分かかった例があります。文字起こしが終われば、話者分けを待つ間に文章を先に書き出せます。</p></details>
+      <details><summary>どのくらい時間がかかりますか？</summary><p>端末の性能や録音によって変わります。文字起こしだけで、パソコン（MacBook Pro）で1時間の録音に約2分かかった例があります。スマホでは、1時間の録音に20分ほどかかる見込みです。古い機種では、さらに長くかかることがあります。話者分けには別に時間がかかります。文字起こしが終われば、話者分けを待つ間に文章を先に書き出せます。</p></details>
       <details><summary>正しく文字になりますか？</summary><p>はっきり話している録音ほど、正しく文字になります。自動なので、間違いは含まれます。音声を聞きながら直せて、よく出る名前や用語は、登録しておくと自動で直ります。</p></details>
       <details><summary>初回のダウンロードは何ですか？</summary><p>文字起こしに使うAIのデータです。約41 MBで、話した人ごとに分けるときは、さらに約79 MBを使います。ブラウザに保存するので、次からはすぐに始められます。アプリのインストールは要りません。</p></details>
     </section>
   </section>
 
   <section id="work" aria-labelledby="workname">
-    <div class="head"><h2 id="workname"></h2><button type="button" id="cancel" title="中止しても、ここまでの文章は残ります">中止</button></div>
+    <div class="head"><h2 id="workname"></h2><button type="button" id="cancel">中止</button></div>
     <ol id="steps"><li data-step="read">読み込み</li><li data-step="asr">文字起こし</li><li data-step="diar">話者分け</li></ol>
     <p class="sub">この画面は開いたままに。<span id="waitplay" hidden>待つ間、音声を聞けます。</span></p>
     <progress id="bar" max="1" aria-label="進み具合"></progress>
     <div class="row"><span id="status"></span><span id="left" class="sub"></span></div>
+    <div id="nextstep" class="sub" hidden>このあと、話者分けにも時間がかかります。</div>
+    <div id="cancelnote" class="sub" hidden>中止しても、ここまでの文章は残ります</div>
     <div id="early" hidden>
       <span class="sub">文字起こし完了。<wbr>先に書き出せます</span>
       <button type="button" id="earlycopy">コピー</button>
@@ -178,7 +181,11 @@
     <select id="rate" aria-label="再生の速さ" title="再生の速さ"><option value="0.75">0.75倍</option><option value="1" selected>1倍</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select>
     <button type="button" id="follow" class="quiet" aria-pressed="true" aria-label="自動スクロール" title="再生中の文に合わせて、自動でスクロールする"><span>自動<br>スクロール</span></button>
   </div>
-  <div id="noaudio" hidden><span>音声は保存していないため、再生するには元のファイルを選んでください。</span><label class="button" for="attach">音声を選ぶ<input type="file" id="attach" accept="audio/*,video/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm,.mp4,.mov,.mkv"></label></div>
+  <div id="noaudio" hidden>
+    <span role="status">音声は保存していないため、再生するには元のファイルを選んでください。</span>
+    <label class="button" for="attach"><span>音声を選ぶ</span><input type="file" id="attach" accept="audio/*,video/*,.m4a,.mp3,.wav,.flac,.ogg,.opus,.webm,.mp4,.mov,.mkv"></label>
+    <button type="button" id="useaudio" hidden>この音声を使う</button>
+  </div>
 </div>
 
 <!-- 言葉を選んだときに出る操作 -->

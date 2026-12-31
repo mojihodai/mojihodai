@@ -1,4 +1,4 @@
-import { boundary, complex } from "./edit.js";
+import { boundary, complex, cut } from "./edit.js";
 import { paragraphs, textOf } from "./transcript.js";
 const p2 = n => String(n).padStart(2, "0");
 export const clock = t => { t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60; return h ? `${h}:${p2(m)}:${p2(t % 60)}` : `${p2(m)}:${p2(t % 60)}`; };
@@ -9,20 +9,36 @@ export const toTxt = (ss, name, { times = true, speakers = true } = {}) => parag
   return (head ? head + "\n" : "") + p.map(s => s.text).join("");
 }).join("\n\n") + "\n";
 
-/** 字幕 1 枚は最大 max 文字。長い文は読点の後ろを優先して切る */
+/** 上限まで入れると語尾だけが残るときは、最後の2枚に分けて載せる。 */
+function cueBreak(text, max) {
+  const check = complex(text) || /[\uD800-\uDBFF]/.test(text), latin = /[A-Za-z0-9]/;
+  let first = 0, middle = 0;
+  for (let i = max; i > 0; i--) {
+    if (!text.slice(0, i).trim()) break;
+    if (latin.test(text[i - 1]) && latin.test(text[i])) continue;
+    if (check && boundary(text, i) !== i) continue;
+    if (!first) first = i;
+    if (text.slice(i).trimStart().length < 4) continue;
+    if (i >= max / 3 && /[、，,。！？!?]/.test(text[i - 1])) return i;
+    if (text.length - i <= max && (!middle || Math.abs(i - max / 2) < Math.abs(middle - max / 2))) middle = i;
+  }
+  if (middle && text.slice(first).trimStart().length < 4) return middle;
+  return first || boundary(text, max) || boundary(text, max, true);
+}
+
+/** 字幕 1 枚は最大 max 文字。単語の途中を切るときは、編集と同じ方法で時刻を分ける。 */
 export function cues(ss, max = 36) {
   const out = [];
   for (const s of ss) {
-    let ws = s.words;
-    while (ws.length) {
-      let n = 0, k = 0, comma = 0;
-      while (k < ws.length && (k === 0 || n + ws[k].text.length <= max)) { n += ws[k++].text.length; if (/[、，,]$/.test(ws[k - 1].text) && n >= max / 3) comma = k; }
-      if (k < ws.length) { if (comma) k = comma; else { let j = k; while (j > 0 && ws[j].join && /[A-Za-z0-9]$/.test(ws[j - 1].text) && /^[A-Za-z0-9]/.test(ws[j].text)) j--; if (j > 0) k = j; } }
-      if (k < ws.length) { // 濁点や絵文字の途中では切らない
-        const whole = ws.map(w => w.text).join(""), at = j => ws.slice(0, j).reduce((n, w) => n + w.text.length, 0), fine = j => j === ws.length || boundary(whole, at(j)) === at(j);
-        if (complex(whole)) { let j = k; while (j > 0 && !fine(j)) j--; if (!j) { j = k; while (!fine(j)) j++; } k = j; }
-      }
-      const c = ws.slice(0, k); out.push({ start: c[0].start, end: Math.max(c.at(-1).end, c[0].start + 0.3), speaker: s.speaker, text: textOf(c) }); ws = ws.slice(k);
+    let rest = { ...s, text: textOf(s.words) };
+    while (rest.words.length) {
+      const at = rest.text.length > max ? cueBreak(rest.text, max) : rest.text.length;
+      const parts = at < rest.text.length && cut(rest, at);
+      const words = parts ? parts[0].words : rest.words, start = words[0].start;
+      const text = parts ? rest.text.slice(0, at) : rest.text; // 語の間に補った空白も元の文から取る
+      out.push({ start, end: Math.max(words.at(-1).end, start + 0.3), speaker: s.speaker, text });
+      if (!parts) break;
+      rest = { ...parts[1], text: rest.text.slice(at) };
     }
   }
   out.forEach((c, i) => { // 次の字幕と重ねない。同時に始まるときだけ次を少し遅らせる

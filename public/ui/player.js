@@ -42,6 +42,14 @@ export function createPlayer({ onTime, onClock, onFail, onMove }) {
   const toggle = () => (audio.paused ? play() : audio.pause());
 
   const none = $("noaudio").firstElementChild, missing = none.textContent;
+  function notice(text = "", allow = false) {
+    const label = $("attach").parentElement;
+    label.classList.toggle("main", !!text);
+    label.firstElementChild.textContent = text ? "選び直す" : "音声を選ぶ";
+    none.textContent = text || missing;
+    $("useaudio").hidden = !allow;
+    $("noaudio").hidden = !!url && !text;
+  }
   audio.onerror = () => { if (!url || !audio.getAttribute("src")) return; api.open(null); none.textContent = "この音声は、このブラウザでは再生できません。MP3かWAVのファイルを選ぶと再生できます。"; onFail(); };
   audio.ontimeupdate = tick;
   audio.onplay = audio.onpause = () => { const on = !audio.paused; setIcon($("play"), on ? "pause" : "play"); $("play").setAttribute("aria-label", on ? "一時停止" : "再生"); $("play").title = `${on ? "一時停止" : "再生"}（スペース）`; tick(); };
@@ -55,12 +63,12 @@ export function createPlayer({ onTime, onClock, onFail, onMove }) {
   new ResizeObserver(redraw).observe(wave); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 
   const api = {
-    audio, seek, play, toggle, get ready() { return !!url; }, get time() { return audio.currentTime; },
+    audio, seek, play, toggle, notice, get ready() { return !!url; }, get time() { return audio.currentTime; },
     /** file が null なら音声なし(保存した文字起こしを開いたとき) */
     open(file) {
-      audio.pause(); if (url) URL.revokeObjectURL(url); url = file ? URL.createObjectURL(file) : null; none.textContent = missing;
+      audio.pause(); if (url) URL.revokeObjectURL(url); url = file ? URL.createObjectURL(file) : null;
       if (url) { audio.src = url; audio.playbackRate = audio.defaultPlaybackRate = +$("rate").value; } else { audio.removeAttribute("src"); audio.load(); }
-      $("controls").hidden = !url; $("noaudio").hidden = !!url; tick();
+      $("controls").hidden = !url; notice(); tick();
     },
     show(next) { ({ ss, peaks, duration } = next); tick(); },
     /** 同じ話者の声から、聞き分けやすい長さの文を選んで再生する */

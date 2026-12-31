@@ -17,7 +17,7 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
     return el("div", { className: "p" }, el("div", { className: "meta" }, time(start, () => player.play(start))), text);
   }));
 
-  function render() {
+  function render(speakerAt) {
     editing = null; current = -1; hideSel(); spans = []; drafts = []; const many = state.names.length > 0;
     const choices = [...state.names.keys()].map(k => [k, name(k)]).concat([["new", "新しい話者"]]);
     out.classList.toggle("solo", !many);
@@ -32,11 +32,23 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
       return el("div", { className: `p${many ? ` k${k % 8}` : ""}` }, meta, el("p", { className: "text" }, ...own));
     }));
     at = null; now(player.time, !player.audio.paused);
+    if (speakerAt !== undefined) focusSpeaker(speakerAt);
   }
+
+  // 前の段落とまとまることがあるので、段落番号ではなく文から探す。
+  const focusSpeaker = i => spans[i]?.closest(".p").querySelector(".who")?.focus({ preventScroll: true });
 
   /** 話者を [a の offsetA, b の offsetB) の範囲だけ変える。to が "new" なら新しい話者 */
   function give(a, offsetA, b, offsetB, to) {
-    change(() => { let k = +to; if (to === "new") { k = state.names.length; state.names = [...state.names, ""]; } state.ss = setSpeaker(state.ss, { i: a, offset: offsetA }, { i: b, offset: offsetB }, k); });
+    const k = to === "new" ? state.names.length : +to;
+    const mark = change(() => {
+      if (to === "new") state.names = [...state.names, ""];
+      state.ss = setSpeaker(state.ss, { i: a, offset: offsetA }, { i: b, offset: offsetB }, k);
+    });
+    if (mark) {
+      mark.speakerAt = a;
+      focusSpeaker(state.ss[a].speaker === k ? a : a + 1);
+    }
   }
 
   /* ---- 再生中の文 ---- */
@@ -136,7 +148,7 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
     $("selwho").replaceChildren(el("span", { className: "sub", textContent: "話者を変える" }), ...state.names.map((_, k) => el("button", { type: "button", className: `chip k${k % 8}`, textContent: name(k), title: `${name(k)}にする`, onclick: () => assign(k) })), el("button", { type: "button", className: "chip", textContent: "新しい話者", onclick: () => assign("new") }));
     sel.hidden = false; if (!usable()) return hideSel(); place(sel, p.rect);
   }
-  function assign(k) { const p = target(), keys = !!held; if (!p) return; finish(); getSelection().removeAllRanges(); hideSel(); give(p.a, p.from, p.b, Math.min(p.to, state.ss[p.b].text.length), k); if (keys) focus(p.a); }
+  function assign(k) { const p = target(); if (!p) return; finish(); getSelection().removeAllRanges(); hideSel(); give(p.a, p.from, p.b, Math.min(p.to, state.ss[p.b].text.length), k); }
   const later = () => { clearTimeout(timer); timer = setTimeout(() => pointer || showSel(), 180); };
   document.addEventListener("selectionchange", () => { if (held) return; if (getSelection().isCollapsed) { clearTimeout(timer); hideSel(); } else later(); });
   addEventListener("pointerdown", () => (pointer = true), true); for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { pointer = false; if (!getSelection().isCollapsed) later(); }, true);

@@ -33,7 +33,8 @@ async function instantiate(m) {
 
 function recognize(pcm) {
   const l = put(new TextEncoder().encode("ja\0")), err = x.tinyasr_alloc(512); mem()[err] = 0;
-  const f = x.tinyasr_file_new(M, l[0], 1, err, 512), e = str(err); free(l); x.tinyasr_dealloc(err, 512);
+  // 日本語の聞き間違いを減らすため、次の語を決めるまで候補を3つ残す(4つにしても精度は変わらず、遅くなる)。
+  const f = x.tinyasr_file_new(M, l[0], 3, err, 512), e = str(err); free(l); x.tinyasr_dealloc(err, 512);
   if (!f) throw new Error(e || "認識を開始できませんでした");
   const out = [], drain = () => { for (let r; (r = x.tinyasr_file_next(f)); ) out.push(...JSON.parse(str(r))); };
   try {

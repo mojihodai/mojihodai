@@ -2,6 +2,12 @@
 // WebCodecs で少しずつ読むので、長い録音でも全体を展開したデータを持たない。使えない形式は decodeAudioData に回す。
 export const RATE = 16000;
 
+/** 履歴に付けた音声の長さ。再生用の情報で分からなければ復号してから比べる。 */
+export function durationMatch(saved, seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return Math.abs(saved - seconds) <= 3;
+}
+
 /** 窓付き sinc による逐次リサンプラー。push() に Float32Array を順に渡す。 */
 export class Resampler {
   constructor(rate, emit) {

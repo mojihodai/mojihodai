@@ -1,5 +1,5 @@
 // 画面全体の流れ: ファイルを選ぶ → 文字起こし → 話者分け → 直して書き出す
-import { decode, RATE } from "./lib/audio.js";
+import { decode, durationMatch, RATE } from "./lib/audio.js";
 import { Asr } from "./lib/asr.js";
 import { Diarizer } from "./lib/diarize.js";
 import { hasModel, modelSize, prefetch } from "./lib/models.js";
@@ -27,7 +27,7 @@ const ASR = ["asr", "vad"], DIAR = ["diar", "diarGraph", "ort"]; // ダウンロ
 const asr = new Asr(), diar = new Diarizer(), history = createHistory();
 /** 開いている文字起こし。ss と names は書き換えず、必ず新しい配列に差し替える(元に戻すため) */
 const state = { id: null, title: "", duration: 0, created: 0, ss: [], names: [], peaks: null, max: 0 }; // max: 話者の最大人数(0 は自動)
-let file = null, attached = false, busy = false, job = 0, raw = []; // raw: 文字起こし中にたまった語
+let file = null, attached = null, busy = false, job = 0, raw = []; // raw: 文字起こし中にたまった語
 const name = k => (k < 0 || k === undefined ? "" : state.names[k] || `話者${k + 1}`);
 /** 画面を切り替える。前の文字起こしに対して開いていた画面は、別の文字起こしに効かないように閉じる */
 const view = v => { hush(); editor.hideSel(); dict.close(); if (document.body.dataset.view !== "work") for (const d of document.querySelectorAll("dialog[open]")) d.close(); document.body.dataset.view = v; }; // 待つ間に開いた辞書は、入力の途中かもしれないので閉じない
@@ -47,11 +47,11 @@ function change(fn, { quiet = false, also = null } = {}) {
 /** 入力の途中のもの(文、題名、話者名)を確定する */
 function settle() { editor.finish(); const e = document.activeElement; if (e === $("title") || e?.dataset?.speaker) e.onchange?.(); }
 change.undo = () => {
-  settle(); hush(); const b = past.pop(); if (!b) return; const { also, ...was } = b; Object.assign(state, was); also?.(); $("title").value = state.title; $("recount").value = String(state.max); $("undo").disabled = !past.length; keep(); editor.render(); people(); facts();
+  settle(); hush(); const b = past.pop(); if (!b) return; const { also, speakerAt, ...was } = b; Object.assign(state, was); also?.(); $("title").value = state.title; $("recount").value = String(state.max); $("undo").disabled = !past.length; keep(); editor.render(speakerAt); people(); facts();
 };
 /** 知らせの「元に戻す」用。そのあとに別の変更があれば戻さない */
 change.undoIf = mark => { settle(); if (past.at(-1) === mark) change.undo(); else toast("そのあとに変更があります。上の「元に戻す」で順に戻せます。"); };
-function reset() { $("unsaved").hidden = true; past.length = 0; $("undo").disabled = true; }
+function reset() { attached = null; $("unsaved").hidden = true; past.length = 0; $("undo").disabled = true; }
 
 /* ---- 自動保存 ---- */
 let timer = null, unsaved = false, version = 0, trimmed = null, writing = Promise.resolve();
@@ -104,7 +104,7 @@ async function leave(ask) {
 }
 
 /* ---- 部品 ---- */
-const player = createPlayer({ onTime: (t, on) => editor.now(t, on), onClock: () => editor.reveal(), onMove: () => editor.resume(), onFail: () => { if (busy) { dock(false); return; } settle(); if (attached) file = null; editor.render(); people(); } });
+const player = createPlayer({ onTime: (t, on) => editor.now(t, on), onClock: () => editor.reveal(), onMove: () => editor.resume(), onFail: () => { if (busy) { dock(false); return; } settle(); editor.render(); if (attached && !attached.approved) checkLength(NaN); else people(); } });
 const editor = createEditor({ state, name, change, player, openFix: (...a) => dict.openFix(...a), learn: (a, b) => dict.offer(suggest(a, b)) });
 const dict = createDict({ state, change, editor, download: (text, f) => save(text, f, "text/csv") });
 const people_ = () => [...new Set(state.ss.map(s => s.speaker))].filter(k => k >= 0).sort((a, b) => a - b).map(name);
@@ -135,8 +135,9 @@ function people() {
     const [hear, i, note] = li.children; hear.disabled = !player.ready || !sec[k]; hear.setAttribute("aria-label", `${name(k)}の声を聞く`); if (i.value.trim() !== state.names[k]) i.value = state.names[k];
     note.textContent = sec[k] ? `${clock(sec[k])}（${Math.round((sec[k] / sum) * 100)}%）` : "発言なし";
   });
-  const can = !!(diar.result || file); $("resplit").disabled = !can; $("recount").disabled = !can; $("resplit").textContent = state.names.length ? "分け直す" : "話者を分ける"; $("resplit").classList.toggle("main", can && !state.names.length);
-  $("redohelp").textContent = !can ? "分け直すには、下の「音声を選ぶ」から元のファイルを開いてください。" : state.names.length ? "人数が違うときは、最大人数を選んで分け直せます。" : "話した人ごとに発言を分けます。";
+  const can = canSplit(); $("resplit").disabled = !can; $("recount").disabled = !can; $("resplit").textContent = state.names.length ? "分け直す" : "話者を分ける"; $("resplit").classList.toggle("main", can && !state.names.length);
+  if (!can) $("redohelp").textContent = attached ? "分け直すには、画面下の音声の案内を確認してください。" : "分け直すには、下の「音声を選ぶ」から元のファイルを開いてください。";
+  else $("redohelp").textContent = state.names.length ? "人数が違うときは、最大人数を選んで分け直せます。" : "話した人ごとに発言を分けます。";
   if (can && !state.names.length) modelSize(DIAR).then(n => { if (n && !state.names.length && !$("resplit").disabled) $("redohelp").textContent = `話した人ごとに発言を分けます。初回は約${mb(n)} MBをダウンロードします。`; }).catch(() => {});
 }
 function rename(k, n) {
@@ -153,7 +154,10 @@ $("undo").onpointerdown = e => e.preventDefault(); $("undo").onclick = () => cha
 
 /* ---- 処理の進み具合 ---- */
 const stage = { at: 0, name: "" };
-function step(n) { stage.name = n; stage.at = performance.now(); let past = true; for (const li of $("steps").children) { const me = li.dataset.step === n; if (me) past = false; li.className = me ? "on" : past ? "done" : ""; me ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current"); } }
+function step(n) {
+  $("nextstep").hidden = n !== "asr" || !$("diarize").checked;
+  $("cancelnote").hidden = true;
+  stage.name = n; stage.at = performance.now(); let past = true; for (const li of $("steps").children) { const me = li.dataset.step === n; if (me) past = false; li.className = me ? "on" : past ? "done" : ""; me ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current"); } }
 function status(text, done = null, measure = false) {
   $("status").textContent = text; if (done === null) $("bar").removeAttribute("value"); else $("bar").value = done;
   const spent = (performance.now() - stage.at) / 1000; $("left").textContent = measure && done > 0.04 && spent > 4 ? `あと約${span(Math.max(1, Math.ceil(((spent / done) * (1 - done)) / 5) * 5))}` : "";
@@ -164,7 +168,7 @@ const pct = d => `${Math.floor(d * 100)}%`, mb = n => (n / 1e6).toFixed(0), load
 function setBusy(b) {
   busy = b; document.body.classList.toggle("busy", b); for (const id of ["home", "file", "attach", "resplit", "recount", "title", "undo", "openfix", "copy", "openexport"]) $(id).disabled = b;
   $("body").inert = b && state.ss.length > 0; // 分け直しの間に直した内容が消えないように
-  if (!b) { output.finish(); $("undo").disabled = !past.length; document.title = TITLE; } b ? awake() : lock?.release().catch(() => {});
+  if (!b) { $("cancelnote").hidden = $("nextstep").hidden = true; output.finish(); $("undo").disabled = !past.length; document.title = TITLE; } b ? awake() : lock?.release().catch(() => {});
 }
 // 処理の間は画面を消さない(スリープすると止まるため)
 let lock = null; async function awake() { try { lock = await navigator.wakeLock?.request("screen"); if (!busy) lock?.release(); } catch { lock = null; } }
@@ -188,7 +192,7 @@ async function work(fn, stopped) {
 async function transcribe(f) {
   if (!f || busy || !(await leave("今の文字起こしは保存できていません。閉じて新しいファイルを始めますか？"))) return;
   return work(async (alive, put) => {
-    const id = newId(); own(null); file = f; attached = false; raw = []; diar.result = null; reset(); editor.clear();
+    const id = newId(); own(null); file = f; raw = []; diar.result = null; reset(); editor.clear();
     Object.assign(state, { id, title: f.name.replace(/\.[^.]+$/, "") || f.name, duration: 0, created: Date.now(), ss: [], names: [], peaks: null, max: 0 }); unsaved = false;
     $("workname").textContent = f.name; $("steps").lastElementChild.hidden = !$("diarize").checked; player.open(null); dock(false); view("work"); scrollTo(0, 0);
     const mine = await hold(id); if (state.id !== id || !busy) mine?.(); alive(); own(mine);
@@ -197,7 +201,12 @@ async function transcribe(f) {
     step("asr"); put("認識の準備をしています"); await asr.load(loading("認識に必要なデータ", put), alive.signal); alive();
     if ($("diarize").checked) prefetch(DIAR, null, alive.signal).catch(() => {}); // 文字起こしの間に裏で取っておく。だめなら話者分けのときに取り直す
     const total = clock(state.duration); stage.at = performance.now(); say("文字を起こしています"); put(`文字を起こしています ${clock(0)} / ${total}`, 0);
-    await asr.run(pcm, (words, done) => { alive(); raw.push(...words); put(`文字を起こしています ${clock(done * state.duration)} / ${total}`, done, true); if (words.length) editor.draft(dict.apply(sentences(words))); });
+    await asr.run(pcm, (words, done) => {
+      alive(); raw.push(...words); put(`文字を起こしています ${clock(done * state.duration)} / ${total}`, done, true);
+      if (!words.length) return;
+      const draft = dict.apply(sentences(words)); editor.draft(draft);
+      if (draft.length) $("cancelnote").hidden = false;
+    });
     alive(); const { skipped } = asr; asr.stop(); // 認識用のメモリを返す
     if (!raw.length) throw new Error("話し声が見つかりませんでした。音の入ったファイルか確かめてください。");
     take(); if (skipped.length) fail(`聞き取れなかった所があります: ${skipped.map(([a, b]) => `${clock(a)}〜${clock(b)}`).join("、")}`);
@@ -208,7 +217,7 @@ async function transcribe(f) {
 /** たまった語を文にして、辞書を当てる */
 function take() { state.ss = dict.apply(sentences(raw)); raw = []; keep(); }
 function finished() { if (!/firefox/i.test(navigator.userAgent)) navigator.storage?.persist?.().catch(() => {}); // 履歴やモデルを勝手に消されにくくする(Firefox は確認を出すので頼まない)
-  if (!player.ready) player.open(file); // 待つ間に聞いていれば、そのまま続ける
+  if (!player.ready && !attached) player.open(file); // 待つ間に聞いていれば、そのまま続ける
   const on = editor.following(); show(); on ? editor.reveal() : scrollTo(0, 0); $("result").focus({ preventScroll: true }); } // 聞きながら追っていたら、続きの所を見せる
 /** 途中で終わったとき、そこまでを編集・書き出しできる結果として残す */
 function partial() { if (raw.length) { take(); state.title += "（途中まで）"; } finished(); }
@@ -220,6 +229,9 @@ async function split(max, pcm, alive, put) {
   if (!diar.result) {
     if (early) output.wait(pcm !== null); // 文字起こしから続けて分けるときだけ、読み込んだ音声がある
     pcm ??= await decode(file, d => put("音声を読み込んでいます", d)); alive();
+    if (attached && !attached.approved && !durationMatch(state.duration, pcm.length / RATE)) {
+      checkLength(pcm.length / RATE); return false;
+    }
     put("話者を分ける準備をしています");
     await diar.separate(pcm, loading("話者分けに必要なデータ", put), d => {
       if (!d) stage.at = performance.now();
@@ -228,7 +240,7 @@ async function split(max, pcm, alive, put) {
   }
   const { turns } = diar.turns(max), flat = sentences(state.ss.flatMap(s => s.words), turns), order = []; // 最初に話した順に番号を振る
   for (const s of flat) if (s.speaker >= 0 && !order.includes(s.speaker)) order.push(s.speaker);
-  const ss = flat.map(s => ({ ...s, speaker: order.indexOf(s.speaker) })), names = carry(ss, order.length); state.ss = ss; state.names = names; state.max = max; keep();
+  const ss = flat.map(s => ({ ...s, speaker: order.indexOf(s.speaker) })), names = carry(ss, order.length); state.ss = ss; state.names = names; state.max = max; keep(); return true;
 }
 /** 分け直す前に付けた名前を、発言がいちばん重なる話者に引き継ぐ */
 function carry(ss, n) {
@@ -239,15 +251,47 @@ function carry(ss, n) {
   return names;
 }
 $("resplit").onclick = () => {
+  if (busy || !canSplit()) return;
   settle(); const before = snap(), max = +$("recount").value, long = !diar.result; if (long) { $("workname").textContent = state.title; $("steps").lastElementChild.hidden = false; dock(player.ready); view("work"); }
-  work(async (alive, put) => { await split(max, null, alive, put); past.push(before); show(); say("話者を分けました"); if (!$("export").open) toast(`${state.names.length}人に分けました`, ["元に戻す", () => change.undoIf(before)]); }, text => { dock(true); view("result"); fail(`話者を分けられませんでした。文字起こしはそのまま使えます。（${text}）`); });
+  work(async (alive, put) => {
+    if (!await split(max, null, alive, put)) { show(); say("音声の長さが違うため、話者を分け直しませんでした"); return; }
+    past.push(before); show(); say("話者を分けました");
+    if (!$("export").open) toast(`${state.names.length}人に分けました`, ["元に戻す", () => change.undoIf(before)]);
+  }, text => { dock(true); view("result"); fail(`話者を分けられませんでした。文字起こしはそのまま使えます。（${text}）`); });
 };
-$("cancel").onclick = () => { job++; quit?.abort(); asr.stop(); diar.stop(); setBusy(false); if (raw.length || state.ss.length) partial(); else home(); };
+$("cancel").onclick = () => {
+  job++; quit?.abort(); asr.stop(); diar.stop(); setBusy(false);
+  if (raw.length || state.ss.length) {
+    say(raw.length ? "文字起こしを中止しました。ここまでの文章は残ります" : "話者分けを中止しました。文章はそのまま使えます"); partial();
+  } else { say("中止しました"); home(); }
+};
 
 /* ---- 音声の付け直し(保存した文字起こしを開いたとき) ---- */
+const canSplit = () => !!(diar.result || file) && (!attached || attached.match === true || attached.approved === true);
+async function checkLength(seconds) {
+  const item = attached;
+  if (!item || item.approved || item.decoding) return;
+  item.match = durationMatch(state.duration, seconds);
+  if (item.match === null) {
+    item.decoding = true; people(); player.notice("音声の長さを確認しています。");
+    try { seconds = (await decode(file)).length / RATE; } catch { seconds = NaN; }
+    if (item !== attached) return; // 選び直した場合は古い結果を使わない
+    item.decoding = false; item.match = durationMatch(state.duration, seconds);
+  }
+  if (item.match === null) player.notice("この音声は再生できません。長さを確認できないため、話者を分け直せません。");
+  else if (!item.match) player.notice(`長さが違います（保存時 ${clock(state.duration)}、選んだ音声 ${clock(seconds)}）。別の音声かもしれません。`, true);
+  else player.notice(player.ready ? "" : "この音声は再生できませんが、話者は分け直せます。");
+  people();
+}
 $("attach").onchange = () => {
-  const f = $("attach").files[0]; $("attach").value = ""; if (!f || busy) return; settle(); file = f; attached = true; diar.result = null; player.open(f); editor.render(); people();
-  player.audio.addEventListener("loadedmetadata", () => { const d = player.audio.duration; if (Number.isFinite(d) && Math.abs(d - state.duration) > 3) toast(`長さが違います（保存時 ${clock(state.duration)}、選んだ音声 ${clock(d)}）。別のファイルかもしれません。`); }, { once: true });
+  const f = $("attach").files[0]; $("attach").value = ""; if (!f || busy) return;
+  settle(); file = f; attached = { match: null }; diar.result = null;
+  player.open(f); player.notice("音声の長さを確認しています。"); editor.render(); people();
+};
+player.audio.onloadedmetadata = () => { if (attached && attached.match === null) checkLength(player.audio.duration); };
+$("useaudio").onclick = () => {
+  if (busy || attached?.match !== false || !confirm("長さが違う音声です。分け直すと、今の話者の割り当てが上書きされます。この音声を使いますか？")) return;
+  attached.approved = true; player.notice(player.ready ? "" : "この音声は再生できませんが、話者は分け直せます。"); people();
 };
 
 /* ---- 最初の画面と履歴 ---- */
@@ -305,7 +349,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { if 
 addEventListener("keydown", e => {
   const v = document.body.dataset.view; if (e.isComposing || (v !== "result" && v !== "work") || document.querySelector("dialog[open]")) return;
   const t = e.target, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
-  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !typing && !busy) { e.preventDefault(); change.undo(); }
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z" && (!typing || t.classList.contains("who")) && !busy) { e.preventDefault(); change.undo(); }
   else if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
   else if (e.key === " " && !/^(BUTTON|SUMMARY|A)$/.test(t.tagName) && player.ready) { e.preventDefault(); player.toggle(); }
   else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && player.ready && t.getAttribute("role") !== "slider") { e.preventDefault(); player.seek(player.time + (e.key === "ArrowLeft" ? -5 : 5)); }

@@ -1,13 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { split, piece } from "../public/lib/chunk.js";
-import { Resampler } from "../public/lib/audio.js";
+import { durationMatch, Resampler } from "../public/lib/audio.js";
 import { logmel, segments, SpeakerCache, SPK, DIM, MELS } from "../public/lib/sortformer.js";
 import { sentences, retime, paragraphs, textOf } from "../public/lib/transcript.js";
 import { applyRules, compile, parseRules } from "../public/lib/dict.js";
 import { cues, toSrt, toVtt, toCsv, clock } from "../public/lib/export.js";
 
 const chars = (t, at = 0, d = 0.1) => [...t].map((c, i) => ({ text: c, start: at + i * d, end: at + (i + 1) * d, join: i > 0 }));
+
+test("履歴の音声は前後3秒まで。長さが不明なら復号を待つ", () => {
+  for (const d of [89, 92, 95]) assert.equal(durationMatch(92, d), true);
+  for (const d of [20, 88.999, 95.001]) assert.equal(durationMatch(92, d), false);
+  for (const d of [0, NaN, Infinity, undefined]) assert.equal(durationMatch(92, d), null);
+});
 
 test("分割は全体を隙間なく覆い、静かな所で切る", () => {
   const pcm = new Int16Array(16000 * 60).map((_, i) => (i % 128000 > 120000 ? 0 : 8000 * Math.sin(i / 5)));
@@ -71,6 +77,19 @@ test("gaps: 声がある空白だけを認識し直しの対象にする", async
   assert.equal(missed(pcm, 5.1, 9), null); assert.equal(missed(pcm, 3.2, 3.9), null); assert.equal(missed(pcm, 9.5, 30), null);
   assert.ok(Math.abs(voiceLevel(pcm, [{ start: 3.5, end: 4 }]) + 17.7) < 0.5); assert.equal(voiceLevel(pcm, []), null);
   assert.ok(filler("うん。うんうん。") && filler("") && !filler("はい。") && !filler("ありがとう。"));
+});
+
+test("gaps: 既知の声より小さくても、周囲より12 dB大きい音が0.4秒あれば拾う", async () => {
+  const { missed } = await import("../public/lib/gaps.js");
+  const sample = (base, loud, frames = 20) => new Int16Array(32000).fill(base).fill(loud, 40 * 320, (40 + frames) * 320);
+  const soft = sample(25, 100), original = soft.slice();
+  assert.ok(missed(soft, 0, 2, -15));
+  assert.deepEqual(soft, original);
+  assert.equal(missed(soft, 0, 2), null);
+  assert.equal(missed(sample(26, 100), 0, 2, -15), null);
+  assert.equal(missed(sample(0, 58), 0, 2, -15), null);
+  assert.equal(missed(sample(0, 100, 19), 0, 2, -15), null);
+  assert.ok(missed(sample(3000, 3000), 0, 2, -15));
 });
 
 test("smooth: 揺れをならし、替わり目を近くの読点や間に寄せ、数字の途中では切らない", async () => {
