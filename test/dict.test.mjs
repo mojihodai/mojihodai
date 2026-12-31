@@ -136,3 +136,24 @@ test("表でない書き方と、大きな表", () => {
   assert.equal(parseRules("会議=会合\n誤=正\n修正前=修正後\nBefore=After\n訂正前=訂正後").rules.length, 5); // 旧い辞書は見出しとみなさない
   const t = performance.now(), r = readTable(Array.from({ length: 50000 }, (_, i) => `"誤${i}","正${i}"`).join("\r\n"), { csv: true }); assert.equal(r.rules.length, 50000); assert.ok(performance.now() - t < 2000);
 });
+
+test("辞書の確認と実行は長い語を優先し、削除する文も元の位置で数える", () => {
+  const ss = [make("東京駅と東京"), make("不要"), make("東京駅")], ranges = [];
+  const c = compile([rule("東京", "都内"), rule("東京駅", "中央駅"), rule("不要", "")]);
+  const result = applyRules(ss, c, ranges);
+  assert.deepEqual(ranges, [
+    { i: 0, start: 0, end: 3, rule: 1 }, { i: 0, start: 4, end: 6, rule: 0 },
+    { i: 1, start: 0, end: 2, rule: 2 }, { i: 2, start: 0, end: 3, rule: 1 },
+  ]);
+  assert.deepEqual([...result.hits], [[1, 2], [0, 1], [2, 1]]);
+  assert.equal(result.count, ranges.length);
+  assert.deepEqual(result.ss.map(s => s.text), ["中央駅と都内", "中央駅"]);
+  assert.deepEqual(ss.map(s => s.text), ["東京駅と東京", "不要", "東京駅"]);
+});
+
+test("直した表記に含まれる短い語は確認にも実行にも含めない", () => {
+  const ranges = [], c = compile([rule("売上", "売上高"), rule("上", "うえ")]);
+  const result = applyRules([make("売上高と売上")], c, ranges);
+  assert.deepEqual(ranges, [{ i: 0, start: 4, end: 6, rule: 0 }]);
+  assert.equal(result.ss[0].text, "売上高と売上高");
+});

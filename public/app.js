@@ -35,23 +35,27 @@ let visit = 0; // 開く・戻る・始めるのたびに進める。待って�
 
 /* ---- 変更と取り消し ---- */
 const past = [], snap = () => ({ ss: state.ss, names: state.names, title: state.title, max: state.max, resume: state.resume });
-/**
- * fn の中で state を変える。1 回が「元に戻す」の 1 操作になる。quiet は本文を作り直さない。
- * also は、戻すときに一緒に行う処理(同時に変えた辞書を戻すなど)。戻り値は undoIf に渡す目印。
- */
-function change(fn, { quiet = false, also = null } = {}) {
+/** 辞書だけの変更は本文を保存せず、取り消しの処理だけを積む。 */
+function remember(mark) {
+  past.push(mark); if (past.length > 100) past.shift(); $("undo").disabled = false; return mark;
+}
+/** fn の中で state を変える。quiet は本文を作り直さない。戻り値は undoIf に渡す目印。 */
+function change(fn, { quiet = false } = {}) {
   hush(); const before = snap(); fn(); if (before.ss === state.ss && before.names === state.names && before.title === state.title) return null;
   if (state.resume) {
     if (before.title !== state.title) state.resume = { ...state.resume, autoTitle: false };
     if (before.ss !== state.ss || before.names !== state.names) fixPrefix();
   }
-  before.also = also;
-  past.push(before); if (past.length > 100) past.shift(); $("undo").disabled = false; keep(); if (!quiet) editor.render(); people(); facts(); return before;
+  remember(before); keep(); if (!quiet) editor.render(); people(); facts(); return before;
 }
 /** 入力の途中のもの(文、題名、話者名)を確定する */
 function settle() { editor.finish(); const e = document.activeElement; if (e === $("title") || e?.dataset?.speaker) e.onchange?.(); }
+change.dictionary = undo => remember({ undo });
 change.undo = () => {
-  settle(); hush(); const b = past.pop(); if (!b) return; const { also, speakerAt, ...was } = b; Object.assign(state, was); also?.(); $("title").value = state.title; $("recount").value = String(state.max); $("undo").disabled = !past.length; keep(); editor.render(speakerAt); people(); facts();
+  settle(); hush(); const b = past.pop(); if (!b) return;
+  $("undo").disabled = !past.length;
+  if (b.undo) return b.undo();
+  const { speakerAt, ...was } = b; Object.assign(state, was); $("title").value = state.title; $("recount").value = String(state.max); keep(); editor.render(speakerAt); people(); facts();
 };
 /** 知らせの「元に戻す」用。そのあとに別の変更があれば戻さない */
 change.undoIf = mark => { settle(); if (past.at(-1) === mark) change.undo(); else toast("そのあとに変更があります。上の「元に戻す」で順に戻せます。"); };
@@ -112,7 +116,7 @@ async function leave(ask) {
 
 /* ---- 部品 ---- */
 const player = createPlayer({ onTime: (t, on) => editor.now(t, on), onClock: () => editor.reveal(), onMove: () => editor.resume(), onFail: () => { if (busy) { dock(false); return; } settle(); editor.render(); if (attached && !attached.approved) checkLength(NaN); else people(); } });
-const editor = createEditor({ state, name, change, player, replace: (...a) => dict.replace(...a), learn: (a, b) => dict.offer(suggest(a, b)) });
+const editor = createEditor({ state, name, change, player, dictionary: () => dict, learn: (a, b) => dict.offer(suggest(a, b)) });
 const dict = createDict({ state, change, editor, download: (text, f) => save(text, f, "text/csv") });
 const people_ = () => [...new Set(state.ss.map(s => s.speaker))].filter(k => k >= 0).sort((a, b) => a - b).map(name);
 const output = createExport({ state, name, people: people_, editor });
@@ -158,7 +162,7 @@ function show() { if (!state.names.length && file) $("side").open = !state.resum
   $("continuation").hidden = !state.resume;
   $("openexport").classList.toggle("main", !state.resume);
   if (state.resume) $("resumehelp").textContent = `${clock(state.resume.offset / RATE)}まで文字にしました。${file ? "" : "音声は保存していないので、同じ録音を選んでください。"}`;
-  $("title").value = state.title; $("recount").value = String(state.max); dock(!state.resume || !!file); view("result"); editor.render(); people(); facts(); dict.refresh(); }
+  $("title").value = state.title; $("recount").value = String(state.max); dock(!state.resume || !!file); view("result"); editor.render(); people(); facts(); }
 
 $("title").onchange = () => { const t = $("title").value.trim(); if (!t) { $("title").value = state.title; return; } change(() => { state.title = t; }, { quiet: true }); };
 $("title").onkeydown = e => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) $("title").blur(); };
@@ -178,7 +182,7 @@ function status(text, done = null, measure = false, from = 0) {
 const say = text => ($("say").textContent = text);
 const pct = d => `${Math.floor(d * 100)}%`, mb = n => (n / 1e6).toFixed(0), loading = (what, put) => (a, b) => put(`${what}をダウンロードしています ${mb(a)}${b ? ` / ${mb(b)}` : ""} MB`, b ? a / b : null);
 function setBusy(b) {
-  busy = b; document.body.classList.toggle("busy", b); for (const id of ["home", "file", "attach", "resume", "resplit", "recount", "title", "undo", "opensearch", "copy", "openexport"]) $(id).disabled = b;
+  busy = b; document.body.classList.toggle("busy", b); for (const id of ["home", "file", "attach", "resume", "resplit", "recount", "title", "undo", "opensearch", "review", "copy", "openexport"]) $(id).disabled = b;
   $("body").inert = b && state.ss.length > 0; // 分け直しの間に直した内容が消えないように
   if (!b) { $("cancelnote").hidden = $("nextstep").hidden = true; output.finish(); $("undo").disabled = !past.length; document.title = TITLE; } b ? awake() : lock?.release().catch(() => {});
 }

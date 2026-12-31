@@ -27,7 +27,7 @@ export const span = t => {
 };
 
 /**
- * 画面の下に短い知らせを出す。actions は [文言, 押したときの処理]。
+ * 画面の下に短い知らせを出す。actions は [文言, 押したときの処理, 別の行に添える説明(任意)]。
  * 操作できるものは長めに出し、触れている間は消さない。
  */
 let closeToast = null;
@@ -43,11 +43,22 @@ export function toast(text, ...actions) {
   const box = $("toasts"), t = el("div", { className: "toast" }, el("span", { textContent: text })); let timer;
   const close = () => { clearTimeout(timer); t.remove(); if (closeToast === close) closeToast = null; if (!box.children.length && box.matches(":popover-open")) box.hidePopover(); };
   const wait = () => { clearTimeout(timer); timer = setTimeout(close, actions.length ? 9000 : 3500); };
-  for (const [label, run] of actions) t.append(el("button", { type: "button", textContent: label, onclick: () => { close(); run(); } }));
+  for (const [label, run, hint] of actions) {
+    const button = el("button", { type: "button", textContent: label, onclick: () => { close(); run(); } });
+    t.append(hint ? el("div", { className: "offer" }, el("span", { textContent: hint }), button) : button);
+  }
   if (actions.length) { const x = el("button", { type: "button", className: "x", onclick: close, attr: { "aria-label": "閉じる" } }, icon("close")); t.append(x); }
   t.onpointerenter = t.onfocusin = () => clearTimeout(timer); t.onpointerleave = t.onfocusout = wait;
-  box.replaceChildren(t); // 1 度に 1 つだけ
-  lift(); wait(); closeToast = close;
+  quiet(); box.replaceChildren(t); // 1 度に 1 つだけ
+  lift(); box.scrollTop = 0; wait(); closeToast = close;
+}
+
+/** 本文から消すときや、登録済みの言葉を変更するときの確認 */
+export function ask(question, detail, label, run) {
+  const box = $("confirm");
+  $("question").textContent = question; $("detail").textContent = detail;
+  $("accept").textContent = label; $("accept").onclick = () => { box.close(); run(); };
+  box.showModal();
 }
 
 /** e の近くに box を置く。画面からはみ出さない */

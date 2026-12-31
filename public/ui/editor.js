@@ -7,7 +7,7 @@ import { setSpeaker } from "../lib/edit.js";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-export function createEditor({ state, name, change, player, replace, learn }) {
+export function createEditor({ state, name, change, player, dictionary, learn }) {
   const out = $("out"), sel = $("sel"); let spans = [], drafts = [], editing = null, current = -1, pointer = false, timer;
 
   /* ---- 表示 ---- */
@@ -34,7 +34,7 @@ export function createEditor({ state, name, change, player, replace, learn }) {
       return el("div", { className: `p${many ? ` k${k % 8}` : ""}` }, meta, el("p", { className: "text" }, ...own));
     }));
     at = null; now(player.time, !player.audio.paused);
-    finder.refresh();
+    refresh();
     if (speakerAt !== undefined) focusSpeaker(speakerAt);
   }
 
@@ -60,7 +60,9 @@ export function createEditor({ state, name, change, player, replace, learn }) {
     const bottom = q => document.querySelector(q)?.getBoundingClientRect().bottom || 0;
     const dock = $("dock").getBoundingClientRect(), v = window.visualViewport;
     const top = Math.max(v?.offsetTop || 0, bottom("#tools"), bottom("#tools .actions"), bottom("#work"));
-    return [top, Math.min(dock.height ? dock.top : innerHeight, v ? v.offsetTop + v.height : innerHeight)];
+    const notice = !$("search").hidden && document.querySelector("body > #toasts:popover-open")?.getBoundingClientRect();
+    const limit = notice && notice.top > top + 26 ? notice.top - 4 : innerHeight;
+    return [top, Math.min(limit, dock.height ? dock.top : innerHeight, v ? v.offsetTop + v.height : innerHeight)];
   }
   let part = 0; // 再生中の文の、どのあたりを話しているか(0〜1)
   /** 見せたい範囲 [上, 下]。1 画面に収まらない長い文は、話しているあたりだけ */
@@ -115,14 +117,14 @@ export function createEditor({ state, name, change, player, replace, learn }) {
     if (!editing) return; const { e, before } = editing; editing = null; player.edit();
     e.contentEditable = "false"; e.removeAttribute("contenteditable"); e.removeAttribute("role"); e.removeAttribute("aria-label");
     const i = spans.indexOf(e), text = plain(e).trim(); if (i < 0) return;
-    if (text === before) { e.textContent = before; finder.refresh(); return; }
+    if (text === before) { e.textContent = before; refresh(); return; }
     if (text) { change(() => { state.ss = state.ss.with(i, retime(state.ss[i], text)); }, { quiet: true }); e.textContent = text; learn(before, text); }
     else {
       const p = e.closest(".p"); spans[current]?.classList.remove("now"); current = -1; spans.splice(i, 1); e.remove(); const first = p.querySelector(".s"); if (!first) p.remove(); if (spans.length && !spans.some(s => !s.tabIndex)) spans[Math.min(i, spans.length - 1)].tabIndex = 0;
       change(() => { state.ss = state.ss.toSpliced(i, 1); }, { quiet: true });
       if (first) { const t = clock(state.ss[spans.indexOf(first)].start), time = p.querySelector(".time"); time.textContent = t; if (time.matches("button")) time.setAttribute("aria-label", `${t} から再生`); p.querySelector(".who")?.setAttribute("aria-label", `${t} の発言の話者`); }
     }
-    finder.refresh();
+    refresh();
   }
   const cancel = () => { if (editing) { editing.e.textContent = editing.before; const e = editing.e; finish(); e.focus({ preventScroll: true }); } };
   const step = (e, d) => { const n = spans[spans.indexOf(e) + d]; if (n) { if (!visible(n)) n.scrollIntoView({ block: "center" }); } return n; };
@@ -208,14 +210,16 @@ export function createEditor({ state, name, change, player, replace, learn }) {
     }
     CSS.highlights.set(key, layer); return true;
   }
-  const finder = createSearch({ state, player, replace, editor: {
+  function refresh() { finder.refresh(); dictionary().refresh(); }
+  const finder = createSearch({ state, player, dictionary, editor: {
     picked, finish, hideSel, area, highlight, span: i => spans[i],
     move(dy) { hand = performance.now(); away = true; scrollBy({ top: dy, behavior: "instant" }); },
   } });
   window.visualViewport?.addEventListener("resize", showCaret);
 
   return {
-    closeSearch: finder.close, render, draft, finish, now, hideSel, clear: () => { finish(); spans = []; drafts = []; current = -1; at = null; away = false; $("tonow").hidden = true; out.replaceChildren(); },
+    closeSearch() { finder.close(); dictionary().close(); },
+    fit: finder.fit, suggest: finder.suggest, highlight, revealHit: finder.revealHit, render, draft, finish, now, hideSel, clear: () => { finish(); spans = []; drafts = []; current = -1; at = null; away = false; $("tonow").hidden = true; out.replaceChildren(); },
     /** 再生中の文を画面に出す */
     reveal, resume, following: () => follow && !away && !!at && !player.audio.paused,
     get editing() { return !!editing; },

@@ -1,5 +1,5 @@
 // 置き換え辞書の画面と、その場での置き換え
-import { $, el, icon, num, store, toast } from "./dom.js";
+import { $, ask, el, icon, num, quiet, store, toast } from "./dom.js";
 import { retime } from "../lib/transcript.js";
 import { applyRules, compile, keyOf, matches, mergeRules, parseRules, readTable, splitFrom, toCsv } from "../lib/dict.js";
 
@@ -14,35 +14,36 @@ export function createDict({ state, change, editor, download }) {
   let rules = load(), made = compile(rules);
   const open = () => document.body.dataset.view === "result", tell = text => ($("dictnote").textContent = [text, lost && LOST].filter(Boolean).join(" "));
   let src = null, turn = 0; // まとめて登録で確かめている内容 { text, name, file, head, swap, wipe }。turn は選び直すたびに進める
-  let lost = false; const LOST = "この端末に辞書を保存できませんでした。CSVで保存してください。", kept_ = () => (lost ? `。${LOST}` : "。辞書にも登録しました");
+  let lost = false; const LOST = "この端末に辞書を保存できませんでした。CSVで保存してください。";
 
   let last = store.get(KEY), base = rules; // 最後に読み書きした文字と、そのときの中身
   function save() { const s = JSON.stringify(rules); lost = !store.set(KEY, s); if (!lost) { last = s; base = rules; store.remove(OLD); } }
   function set(next, { draw = true } = {}) {
     rules = next; made = compile(rules); save(); if (lost) tell("");
-    badge(); if (draw) list(); else counts(); if (src) check();
+    badge(); if (draw && $("dict").open) list(); else refresh(); if (src) check();
   }
   const badge = () => { $("dict").classList.toggle("some", rules.length > 0); $("dictcount").textContent = num(rules.length); $("dictcount").hidden = !rules.length; $("listhead").textContent = `登録した言葉${rules.length ? `（${num(rules.length)}件）` : ""}`; };
   /** 別のタブで変わっていれば取り込む。変わっていたら true */
   function sync() {
-    const now = store.get(KEY); if (now === null || now === last) return false; const theirs = load(); last = now;
+    const now = store.get(KEY); if (now === last) return false; const theirs = load(); last = now;
     if (lost) { // 保存できていない変更は、相手の内容に重ねる
       const index = rs => new Map(rs.map(r => [keyOf(r.from), r])), was = index(base), mine = index(rules), out = index(theirs); base = theirs;
       for (const [k, r] of was) if (!mine.has(k) && out.get(k)?.to === r.to) out.delete(k);
       for (const [k, r] of mine) if (was.get(k)?.to !== r.to || was.get(k).from !== r.from) out.set(k, r);
       rules = [...out.values()]; save();
     } else rules = base = theirs;
-    made = compile(rules); badge(); if ($("dict").open) list(); if (src) check(); return true;
+    made = compile(rules); badge(); if ($("dict").open) list(); else refresh(); if (src) check(); return true;
   }
   /** 登録する。undo は、いま登録した分だけを元に戻す(そのあとに変えたものは残す) */
   const add = rs => {
-    sync(); const old = new Map(rules.map(r => [keyOf(r.from), r])), mine = new Map(rs.map(r => [keyOf(r.from), r])), r = mergeRules(rules, rs); set(r.rules);
+    const old = new Map(rules.map(r => [keyOf(r.from), r])), mine = new Map(rs.map(r => [keyOf(r.from), r])), r = mergeRules(rules, rs); set(r.rules);
     r.undo = () => { sync(); set(rules.flatMap(x => { const k = keyOf(x.from), m = mine.get(k); if (!m || m.from !== x.from || m.to !== x.to) return [x]; const o = old.get(k); return o ? [o] : []; })); };
     return r;
   };
 
   /* ---- 辞書の画面 ---- */
   function list() {
+    if (rules.length < 10) $("dictfind").value = "";
     const q = $("dictfind").value.trim().toLowerCase(), shown = rules.filter(r => !q || r.from.toLowerCase().includes(q) || r.to.toLowerCase().includes(q));
     $("dictfind").hidden = rules.length < 10; $("dictempty").hidden = rules.length > 0; $("dictcsv").hidden = !rules.length;
     $("dictlist").replaceChildren(...shown.map(rule => {
@@ -51,34 +52,107 @@ export function createDict({ state, change, editor, download }) {
         i.onchange = () => { const v = i.value.trim(), next = { ...rule, [key]: v }, at = rules.indexOf(rule); if (at < 0) return;
           if (!next.from || next.from === next.to || rules.some((r, k) => k !== at && keyOf(r.from) === keyOf(next.from))) { i.value = rule[key]; tell(next.from && next.from !== next.to ? `「${next.from}」はすでに登録されています。` : "左右で違う言葉を入れてください。"); return; }
           if (key === "to" && !v) { // うっかり空にすると本文から消えるので、選んだときだけ受け付ける
-            const was = rule; i.value = rule.to; toast("正しい表記が空なので、元に戻しました", [`「${rule.from}」を本文から消す設定にする`, () => { const at = rules.indexOf(was); if (at < 0) return; rule = { ...was, to: "" }; i.value = ""; set(rules.with(at, rule), { draw: false }); row.rule = rule; counts(); }]); return;
+            const was = rule; i.value = rule.to; toast("正しい表記が空なので、元に戻しました", [`「${rule.from}」を本文から消す設定にする`, () => { const at = rules.indexOf(was); if (at < 0) return; row.rule = rule = { ...was, to: "" }; i.value = ""; set(rules.with(at, rule), { draw: false }); }]); return;
           }
-          rule = next; tell(""); set(rules.with(at, next), { draw: false }); row.rule = next; counts(); };
+          row.rule = rule = next; tell(""); set(rules.with(at, next), { draw: false }); };
         i.onkeydown = e => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); i.blur(); } }; return i;
       };
       const hit = el("span", { className: "hit sub" }), del = el("button", { type: "button", className: "quiet icon", title: "削除", attr: { "aria-label": `「${rule.from}」を削除` } }, icon("trash"));
       const row = el("li", {}, field("from", "間違って出る言葉"), icon("arrow"), field("to", "正しい表記"), hit, del); row.rule = rule;
-      del.onclick = () => { const at = rules.indexOf(rule), near = row.nextElementSibling || row.previousElementSibling; set(rules.filter(r => r !== rule), { draw: false }); row.remove(); if (!rules.length) list(); (near?.querySelector("button") || $("addfrom")).focus(); toast(`「${rule.from}」を削除しました`, ["元に戻す", () => { if (rules.some(r => keyOf(r.from) === keyOf(rule.from))) tell(`「${rule.from}」はもう一度登録されているので、そのままにしました。`); else set(rules.toSpliced(at, 0, rule)); }]); };
+      del.onclick = () => { const at = rules.indexOf(rule), near = row.nextElementSibling || row.previousElementSibling; set(rules.filter(r => r !== rule), { draw: false }); row.remove(); if (!rules.length || rules.length === 9) list(); (near?.querySelector("button") || $("addfrom")).focus(); toast(`「${rule.from}」を削除しました`, ["元に戻す", () => { if (rules.some(r => keyOf(r.from) === keyOf(rule.from))) tell(`「${rule.from}」はもう一度登録されているので、そのままにしました。`); else set(rules.toSpliced(at, 0, rule)); }]); };
       return row;
-    })); counts();
+    })); refresh();
   }
-  /** 今の文字起こしに何か所あるか */
-  function counts() {
-    const r = open() && state.ss.length ? applyRules(state.ss, made) : null; $("dictapply").hidden = !r; if (!r) { for (const e of $("dictlist").children) e.querySelector(".hit").textContent = ""; return; }
-    for (const e of $("dictlist").children) { const n = r.hits.get(rules.indexOf(e.rule)) || 0; e.querySelector(".hit").textContent = n ? `${num(n)}か所` : ""; }
-    $("dictapply").disabled = !r.count; $("dictapply").textContent = r.count ? `${$("dictfind").value.trim() ? "表示していない言葉も含めて" : ""}${num(r.count)}か所に適用` : "該当なし"; $("dictapply").title = "辞書のすべての言葉を、今の文字起こしに当てます";
+  /* ---- この本文を辞書で直す ---- */
+  const panel = $("corrections"), review = $("review"), correct = $("correct");
+  let preview, pressed;
+  function refresh() {
+    if (!panel.hidden && open()) previewChanges();
+    if (!$("dict").open) return;
+    const ready = open() && !!state.ss.length;
+    $("dictapply").hidden = $("dicthelp").hidden = !ready;
+    const hits = ready && (preview || applyRules(state.ss, made)).hits;
+    for (const e of $("dictlist").children) {
+      const n = hits && hits.get(rules.indexOf(e.rule));
+      e.querySelector(".hit").textContent = n ? `${num(n)}か所` : "";
+    }
   }
-  function apply() {
-    const r = applyRules(state.ss, made); if (!r.count) return; const mark = change(() => { state.ss = r.ss; }); counts(); toast(`${num(r.count)}か所を置き換えました`, ["元に戻す", () => { change.undoIf(mark); counts(); }]);
+  function previewChanges() {
+    // 照合は全語まとめて1回。元の位置で色を付け、確認した結果をそのまま使う。
+    const changed = preview && (preview.source !== state.ss || preview.made !== made);
+    if (!preview || changed) {
+      const ranges = [], result = applyRules(state.ss, made, ranges);
+      preview = { source: state.ss, made, ranges, ...result };
+      let removed = 0;
+      $("changes").replaceChildren(...[...result.hits].map(([k, n]) => {
+        const { from, to } = rules[k];
+        if (!to) removed += n;
+        return el("li", {}, el("span", { textContent: from }), icon("arrow"),
+          el("strong", { textContent: to || "本文から消す", className: to ? "" : "remove" }),
+          el("span", { className: "sub", textContent: `${num(n)}か所` }));
+      }));
+      $("changes").scrollTop = 0;
+      correct.hidden = $("changes").hidden = !result.count;
+      correct.textContent = `${num(result.count)}か所を直す`;
+      const message = result.count ? `この本文にある${num(result.hits.size)}語${removed ? `（うち${num(removed)}か所を消します）` : ""}`
+        : rules.length ? "この本文に、辞書で直せる言葉はありません。" : "辞書は空です。「辞書を開く」から言葉を登録できます。";
+      $("summary").textContent = (changed ? "内容が変わりました。もう一度確認してください。" : "") + message;
+    }
+    editor.highlight("search", preview.ranges);
   }
+  function close() {
+    if (panel.hidden) return;
+    panel.hidden = true; review.setAttribute("aria-expanded", "false"); preview = pressed = null;
+    editor.highlight("search", []); editor.fit();
+  }
+  function inspect() {
+    editor.finish(); editor.hideSel(); editor.closeSearch(); quiet(); sync();
+    panel.hidden = false; review.setAttribute("aria-expanded", "true"); refresh(); editor.fit();
+    $("reviewhead").focus({ preventScroll: true });
+    if (preview.count) editor.revealHit(preview.ranges[0]);
+  }
+  review.onclick = inspect;
+  $("closereview").onclick = () => { close(); review.focus({ preventScroll: true }); };
+  addEventListener("keydown", e => {
+    if (!panel.hidden && open() && e.key === "Escape" && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229 && !document.querySelector("dialog[open]")) {
+      e.preventDefault(); $("closereview").click();
+    }
+  });
+  correct.onpointerdown = () => { pressed = preview; };
+  correct.onclick = e => {
+    const seen = e.detail && pressed ? pressed : preview; pressed = null;
+    editor.finish();
+    if (sync() || seen !== preview || preview.source !== state.ss || preview.made !== made) return refresh();
+    const { ss, count } = preview;
+    $("closereview").click();
+    const mark = change(() => { state.ss = ss; });
+    toast(`辞書で${num(count)}か所を直しました`, ["元に戻す", () => change.undoIf(mark)]);
+  };
+  $("dictapply").onclick = () => { $("dict").close(); inspect(); };
 
+  /** 同じ言葉が別の表記で登録されていたら、今の内容を見せてから変更する。 */
+  const registered = r => rules.find(x => keyOf(x.from) === keyOf(r.from));
+  function register(rs, done, confirmed) {
+    sync();
+    const fresh = rs.filter(r => registered(r)?.to !== r.to);
+    if (!fresh.length) return toast("同じ内容がすでに登録されています。");
+    const over = fresh.filter(registered);
+    if (over.length && confirmed !== rules) {
+      const detail = over.map(r => `「${r.from}」の登録を「${registered(r).to || "本文から消す"}」から「${r.to || "本文から消す"}」に変更します。`).join("\n");
+      const before = rules;
+      return ask("登録済みの表記を変更しますか？", detail, "変更する", () => register(rs, done, before));
+    }
+    done(add(fresh));
+  }
   let erase = null; // 空欄のまま 2 度押したときだけ、消す設定として受け付ける
   $("dictadd").onsubmit = e => {
     e.preventDefault(); const from = $("addfrom").value.trim(), to = $("addto").value.trim(); if (!from) { $("addfrom").focus(); return; }
     const rs = splitFrom(from).filter(f => f && f !== to).map(f => ({ from: f, to })); if (!rs.length) { tell("左右で違う言葉を入れてください。"); return; }
     if (!to && erase !== from) { erase = from; tell(`正しい表記が空です。もう一度「追加」を押すと、「${from}」を本文から消す設定になります。`); $("addto").focus(); return; }
     erase = null;
-    const r = add(rs); tell(`「${rs.map(x => x.from).join("」「")}」→「${to || "（消す）"}」を${r.added ? "登録しました" : "更新しました"}。`); $("addfrom").value = $("addto").value = ""; $("addfrom").focus();
+    register(rs, r => {
+      tell(`「${rs.map(x => x.from).join("」「")}」→「${to || "（消す）"}」を${r.added ? "登録しました" : "更新しました"}。`); $("addfrom").value = $("addto").value = ""; $("addfrom").focus();
+    });
   };
   $("addfrom").onkeydown = e => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && !$("addto").value) { e.preventDefault(); if ($("addfrom").value.trim()) $("addto").focus(); } };
   // 1 件ずつの欄に表を貼ったときは、まとめて登録の確認へ回す
@@ -133,30 +207,41 @@ export function createDict({ state, change, editor, download }) {
   box.addEventListener("dragleave", e => { if (!box.contains(e.relatedTarget)) box.classList.remove("over"); });
   box.addEventListener("drop", e => { if (!dragged(e)) return; e.preventDefault(); e.stopPropagation(); box.classList.remove("over"); take(e.dataTransfer.files[0]); });
   $("bulkform").onclick = () => download(toCsv([{ from: "リアクト", to: "React" }, { from: "山田太朗", to: "山田太郎" }]), "置き換え辞書のひな形.csv");
-  $("dictfind").oninput = list; $("dictcsv").onclick = () => download(toCsv(rules), "置き換え辞書.csv"); $("dictapply").onclick = apply;
-  const show = () => { editor.finish(); $("dictfind").value = ""; tell(""); restart(); list(); $("dict").showModal(); $("dict").scrollTop = 0; };
-  $("opendict").onclick = () => { show(); if (matchMedia("(hover: hover)").matches) $("addfrom").focus({ preventScroll: true }); };
+  $("dictfind").oninput = list; $("dictcsv").onclick = () => download(toCsv(rules), "置き換え辞書.csv");
+  const show = () => { editor.finish(); quiet(); sync(); $("dictfind").value = ""; tell(""); restart(); $("dict").showModal(); list(); $("dict").scrollTop = 0; };
+  $("manage").onclick = $("opendict").onclick = () => { show(); if (matchMedia("(hover: hover)").matches) $("addfrom").focus({ preventScroll: true }); };
   $("startdict").onclick = () => { show(); $("bulkfile").focus({ preventScroll: true }); };
-  addEventListener("storage", e => { if (e.key === KEY) sync(); });
+  addEventListener("storage", e => { if (e.key === KEY || e.key === null) sync(); });
 
   /** 今の一致だけ、または文字起こし全体を置き換える */
-  function replace(rule, keep, hit) {
+  function replace(rule, hit) {
     let r;
     if (hit) {
       const { i, start, end } = hit, s = state.ss[i];
       r = { count: 1, ss: state.ss.with(i, retime(s, s.text.slice(0, start) + rule.to + s.text.slice(end))) };
     } else r = applyRules(state.ss, compile([rule]));
-    const also = keep ? add([rule]).undo : null, mark = r.count ? change(() => { state.ss = r.ss; }, { also }) : null;
-    toast(r.count ? `${num(r.count)}か所${rule.to ? `を「${rule.to}」に置き換えました` : `から「${rule.from}」を消しました`}${keep ? kept_() : ""}` : `「${rule.from}」を辞書に登録しました${lost ? kept_() : ""}`, ["元に戻す", () => (mark ? change.undoIf(mark) : also?.())]);
+    const mark = change(() => { state.ss = r.ss; });
+    const text = rule.to ? `を「${rule.to}」に直しました` : `から「${rule.from}」を消しました`;
+    toast(`${num(r.count)}か所${text}`, ["元に戻す", () => change.undoIf(mark)], ...proposal(rule));
+  }
+
+  function proposal(rule) {
+    if (!rule.to || registered(rule)?.to === rule.to) return [];
+    return [["辞書に登録", () => register([rule], r => {
+      const mark = change.dictionary(r.undo);
+      toast(`「${rule.from}」→「${rule.to}」を辞書に登録しました${lost ? `。${LOST}` : ""}`, ["元に戻す", () => change.undoIf(mark)]);
+    }), "次回から自動で直す"]];
   }
 
   badge();
   return {
-    replace, refresh: () => $("dict").open && counts(), get compiled() { return made; }, apply: ss => applyRules(ss, made).ss,
-    /** 手で直した言葉がほかにもあれば、まとめて直すことを提案する */
+    replace, refresh, close, apply: ss => applyRules(ss, made).ss,
     offer(rule) {
-      if (!rule || rules.some(r => r.from === rule.from && r.to === rule.to)) return; const c = compile([rule]), n = state.ss.reduce((k, s) => k + matches(s.text, c).length, 0);
-      if (n) toast(`「${rule.from}」はほかに${num(n)}か所あります`, [`すべて「${rule.to}」に直す`, () => replace(rule, true)]); else toast(`「${rule.from}」→「${rule.to}」に直しました`, ["辞書に登録", () => { add([rule]); toast(lost ? LOST : "登録しました。次回から自動で直します。"); }]);
+      if (!rule) return;
+      const c = compile([rule]), n = state.ss.reduce((k, s) => k + matches(s.text, c).length, 0);
+      const actions = proposal(rule);
+      if (n) toast(`「${rule.from}」はほかに${num(n)}か所あります`, ["ほかも確認", () => editor.suggest(rule)], ...actions);
+      else if (actions.length) toast(`「${rule.from}」→「${rule.to}」に直しました`, ...actions);
     },
   };
 }

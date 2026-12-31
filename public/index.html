@@ -61,7 +61,7 @@
 <header id="top">
   <button type="button" id="home" class="brand" aria-label="もじほうだい 最初の画面へ"><img src="icon.svg" alt="" width="28" height="28"><span>もじほうだい</span></button>
   <nav>
-    <button type="button" id="opendict" class="quiet" aria-label="置き換え辞書"><svg class="i"><use href="#i-book"/></svg><span><span class="wide">置き換え</span>辞書</span><span id="dictcount" class="count" hidden></span></button>
+    <button type="button" id="opendict" class="quiet" aria-label="置き換え辞書を管理"><svg class="i"><use href="#i-book"/></svg>辞書<span id="dictcount" class="count" hidden></span></button>
     <button type="button" id="another" class="quiet" aria-label="別のファイルを文字起こしする"><svg class="i"><use href="#i-file"/></svg><span class="wide">別のファイル</span><span class="narrow">新規</span></button>
   </nav>
 </header>
@@ -124,7 +124,7 @@
       <details><summary>会議や取材など、仕事でも使えますか？</summary><p>はい、自由にお使いください。商用利用も制限していません。録音するときは、話している人の了解と、勤め先のルールをご確認ください。</p></details>
       <details><summary>どのくらい長い録音まで使えますか？</summary><p>時間や回数の制限はありません。ただし、扱える長さは端末の性能によります。長い録音は、パソコンをおすすめします。</p></details>
       <details><summary>どのくらい時間がかかりますか？</summary><p>端末の性能や録音によって変わります。文字起こしだけで、パソコン（MacBook Pro）で1時間の録音に約2分かかった例があります。スマホでは、1時間の録音に20分ほどかかる見込みです。古い機種では、さらに長くかかることがあります。話者分けには別に時間がかかります。文字起こしが終われば、話者分けを待つ間に文章を先に書き出せます。</p></details>
-      <details><summary>正しく文字になりますか？</summary><p>はっきり話している録音ほど、正しく文字になります。自動なので、間違いは含まれます。文を押すと、その文をくり返し聞きながら直せます。「検索・置き換え」で言葉を探して「置き換え」を押すと、1か所ずつでも、まとめてでも直せます。「次回からも自動で直す」をオンにすると、辞書に登録されます。</p></details>
+      <details><summary>正しく文字になりますか？</summary><p>はっきり話している録音ほど、正しく文字になります。自動なので、間違いは含まれます。文を押すと、その文をくり返し聞きながら直せます。「検索・置き換え」で言葉を探し、「置き換え欄を開く」を押すと、1か所ずつでも、まとめてでも直せます。次回から自動で直すには、直したあとの通知で「辞書に登録」を押してください。「辞書で直す」では、登録した言葉が今の本文のどこにあるかを確認してから直せます。</p></details>
       <details><summary>初回のダウンロードは何ですか？</summary><p>文字起こしに使うAIのデータです。約41 MBで、話した人ごとに分けるときは、さらに約79 MBを使います。ブラウザに保存するので、次からはすぐに始められます。アプリのインストールは要りません。</p></details>
     </section>
   </section>
@@ -155,7 +155,8 @@
         <div class="acts">
           <p id="unsaved" class="sub" role="alert" hidden>自動保存できません。書き出してください。</p>
           <button type="button" id="undo" class="quiet icon" aria-label="元に戻す" title="元に戻す" disabled><svg class="i"><use href="#i-undo"/></svg></button>
-          <button type="button" id="opensearch" aria-expanded="false" aria-controls="search"><svg class="i"><use href="#i-search"/></svg>検索・置き換え</button>
+          <button type="button" id="opensearch" aria-expanded="false" aria-controls="search" aria-label="検索・置き換え"><svg class="i"><use href="#i-search"/></svg><span id="searchlabel">検索・置き換え</span></button>
+          <button type="button" id="review" aria-expanded="false" aria-controls="corrections"><svg class="i"><use href="#i-book"/></svg>辞書で直す</button>
           <button type="button" id="copy"><svg class="i"><use href="#i-copy"/></svg>コピー</button>
           <button type="button" id="openexport" class="main"><svg class="i"><use href="#i-save"/></svg>書き出す</button>
         </div>
@@ -165,24 +166,31 @@
             <span id="found" class="sub"></span>
           </div>
           <span id="searchstatus" class="vh" role="status"></span>
-          <div class="hitnav">
-            <button type="button" id="previoushit" title="前へ（Shift + Enter）">前へ</button>
-            <button type="button" id="nexthit" title="次へ（Enter）">次へ</button>
-            <button type="button" id="hearhit"><svg class="i"><use href="#i-play"/></svg>聞く</button>
-          </div>
-          <button type="button" id="togglefix" aria-expanded="false" aria-controls="replacement"><svg class="i"><use href="#i-swap"/></svg>置き換え</button>
-          <button type="button" id="closesearch" class="quiet icon" aria-label="検索を閉じる" title="検索を閉じる（Esc）"><svg class="i"><use href="#i-close"/></svg></button>
+          <button type="button" id="previoushit" class="quiet icon" aria-label="前の一致" title="前の一致（Shift + Enter）"><svg class="i"><use href="#i-next"/></svg></button>
+          <button type="button" id="nexthit" class="quiet icon" aria-label="次の一致" title="次の一致（Enter）"><svg class="i"><use href="#i-next"/></svg></button>
+          <button type="button" id="hearhit" class="quiet"><svg class="i"><use href="#i-play"/></svg>聞く</button>
+          <button type="button" id="togglefix" aria-expanded="false" aria-controls="replacement"><svg class="i"><use href="#i-swap"/></svg>置き換え欄を開く</button>
           <div id="replacement" hidden>
-            <div class="changes">
-              <input id="fixto" placeholder="正しい表記" aria-label="正しい表記" autocomplete="off" spellcheck="false">
-              <button type="button" id="fixone">この箇所だけ</button>
-              <button type="button" id="fixgo" class="main">すべて</button>
-              <button type="button" id="fixwipe" hidden></button>
-            </div>
-            <label class="check"><span>次回からも<wbr>自動で直す<span class="vh">（辞書に登録）</span></span><input type="checkbox" role="switch" id="fixkeep"></label>
+            <input id="fixto" placeholder="新しい言葉" aria-label="新しい言葉" autocomplete="off" spellcheck="false">
+            <button type="button" id="fixone" class="main">ここだけ</button>
+            <button type="button" id="fixgo">全0か所を直す</button>
+            <button type="button" id="fixwipe" hidden>消す…</button>
           </div>
-          <p id="fixnote" class="sub" hidden></p>
+          <button type="button" id="closesearch" class="quiet icon" aria-label="検索・置き換えを閉じる" title="検索・置き換えを閉じる"><svg class="i"><use href="#i-close"/></svg></button>
+          <p id="fixnote" class="sub" hidden>英単語の途中や直した表記などは除きます</p>
         </div>
+        <section id="corrections" aria-labelledby="reviewhead" hidden>
+          <div class="head">
+            <h2 id="reviewhead" tabindex="-1">辞書で直す</h2>
+            <button type="button" class="quiet" id="manage">辞書を開く</button>
+            <button type="button" class="quiet icon" id="closereview" aria-label="辞書で直すを閉じる"><svg class="i"><use href="#i-close"/></svg></button>
+          </div>
+          <ul id="changes" tabindex="0" aria-label="この本文で直す言葉"></ul>
+          <div class="row">
+            <p id="summary" role="status"></p>
+            <button type="button" class="main" id="correct"></button>
+          </div>
+        </section>
       </div>
     </div>
     <details id="side" open>
@@ -199,7 +207,7 @@
         <button type="button" id="resume" class="main" aria-describedby="resumehelp">続きから文字起こし</button>
         <p id="resumehelp" class="sub"></p>
       </div>
-      <p id="guide" class="sub">「検索・置き換え」で言葉を探して直せます。文を押すと、音声を聞きながら直せます。<span class="vh">キーボードでは、選んだあとTabで操作へ移れます。</span></p>
+      <p id="guide" class="sub">文を押すと、音声を聞きながら直せます。「辞書で直す」では、直す言葉と場所を先に確認できます。<span class="vh">キーボードでは、選んだあとTabで操作へ移れます。</span></p>
       <div id="out"></div>
     </div>
   </section>
@@ -247,9 +255,15 @@
   </div>
 </dialog>
 
+<dialog id="confirm" aria-labelledby="question" aria-describedby="detail">
+  <div class="head"><h2 id="question"></h2></div>
+  <p id="detail"></p>
+  <div class="foot"><button type="button" data-close autofocus>やめる</button><button type="button" id="accept"></button></div>
+</dialog>
+
 <dialog id="dict" aria-labelledby="dicthead">
-  <div class="head"><h2 id="dicthead">置き換え辞書</h2><button type="button" class="quiet icon" data-close aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
-  <p class="sub">登録した言葉は、文字起こしのたびに自動で直ります。</p>
+  <div class="head"><h2 id="dicthead">置き換え辞書</h2><button type="button" id="dictapply" hidden>辞書で直す</button><button type="button" class="quiet icon" data-close aria-label="閉じる"><svg class="i"><use href="#i-close"/></svg></button></div>
+  <p class="sub">登録した言葉は次回から自動で直します。<span id="dicthelp" hidden>今の本文は「辞書で直す」で確認してから直せます。</span></p>
   <section id="bulk" aria-labelledby="bulkhead">
     <div id="bulkpick">
       <svg class="i" aria-hidden="true"><use href="#i-sheet"/></svg>
@@ -279,7 +293,7 @@
   <input id="dictfind" type="search" placeholder="登録した言葉を探す" aria-label="登録した言葉を探す" hidden>
   <ul id="dictlist"></ul>
   <p id="dictempty" class="sub">まだありません。</p>
-  <div class="foot"><button type="button" id="dictcsv" class="quiet">CSVで保存</button><button type="button" id="dictapply">今の文字起こしに適用</button><button type="button" class="main" data-close>完了</button></div>
+  <div class="foot"><button type="button" id="dictcsv" class="quiet">CSVで保存</button><button type="button" class="main" data-close>完了</button></div>
 </dialog>
 
 <dialog id="export" aria-labelledby="exporthead">

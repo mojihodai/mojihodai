@@ -207,13 +207,16 @@ function replaceWords(s, found, rules) {
   return text === s.text ? s : { ...s, text, words };
 }
 
-export function applyRules(ss, compiled) {
+export function applyRules(ss, compiled, ranges) {
   const out = [], hits = new Map();
   let count = 0;
-  for (const s of ss) {
+  for (const [i, s] of ss.entries()) {
     const found = matches(s.text, compiled);
     if (!found.length) { out.push(s); continue; }
-    for (const { rule } of found) hits.set(rule, (hits.get(rule) || 0) + 1);
+    for (const { rule, start, end } of found) {
+      hits.set(rule, (hits.get(rule) || 0) + 1);
+      ranges?.push({ i, start, end, rule });
+    }
     count += found.length;
     const next = replaceWords(s, found, compiled.rules);
     if (next.text) out.push(next);
