@@ -52,7 +52,8 @@ export function toast(text, ...actions) {
 
 /** e の近くに box を置く。画面からはみ出さない */
 export function place(box, rect, gap = 8) {
-  const w = box.offsetWidth, h = box.offsetHeight, W = document.documentElement.clientWidth, v = window.visualViewport, H = Math.min(innerHeight - $("dock").offsetHeight, v && v.scale === 1 ? v.offsetTop + v.height : Infinity); // 再生バーと、画面上のキーボードに重ねない
+  const w = box.offsetWidth, h = box.offsetHeight, W = document.documentElement.clientWidth, v = window.visualViewport, dock = $("dock").getBoundingClientRect();
+  const H = Math.min(dock.height ? dock.top : innerHeight, v && v.scale === 1 ? v.offsetTop + v.height : Infinity); // 再生バーと、画面上のキーボードに重ねない
   const below = rect.bottom + gap + h <= H, top = below ? rect.bottom + gap : rect.top - gap - h >= 8 ? rect.top - gap - h : Math.max(8, H - h - 8);
   box.style.left = `${Math.max(8, Math.min(W - w - 8, rect.left))}px`; box.style.top = `${top}px`;
 }

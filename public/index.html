@@ -121,7 +121,7 @@
       <details><summary>会議や取材など、仕事でも使えますか？</summary><p>はい、自由にお使いください。商用利用も制限していません。録音するときは、話している人の了解と、勤め先のルールをご確認ください。</p></details>
       <details><summary>どのくらい長い録音まで使えますか？</summary><p>時間や回数の制限はありません。ただし、扱える長さは端末の性能によります。長い録音は、パソコンをおすすめします。</p></details>
       <details><summary>どのくらい時間がかかりますか？</summary><p>端末の性能や録音によって変わります。文字起こしだけで、パソコン（MacBook Pro）で1時間の録音に約2分かかった例があります。スマホでは、1時間の録音に20分ほどかかる見込みです。古い機種では、さらに長くかかることがあります。話者分けには別に時間がかかります。文字起こしが終われば、話者分けを待つ間に文章を先に書き出せます。</p></details>
-      <details><summary>正しく文字になりますか？</summary><p>はっきり話している録音ほど、正しく文字になります。自動なので、間違いは含まれます。音声を聞きながら直せて、よく出る名前や用語は、登録しておくと自動で直ります。</p></details>
+      <details><summary>正しく文字になりますか？</summary><p>はっきり話している録音ほど、正しく文字になります。自動なので、間違いは含まれます。文を押すと、その文をくり返し聞きながら直せます。よく出る名前や用語は、登録しておくと自動で直ります。</p></details>
       <details><summary>初回のダウンロードは何ですか？</summary><p>文字起こしに使うAIのデータです。約41 MBで、話した人ごとに分けるときは、さらに約79 MBを使います。ブラウザに保存するので、次からはすぐに始められます。アプリのインストールは要りません。</p></details>
     </section>
   </section>
@@ -168,7 +168,7 @@
         <button type="button" id="resume" class="main" aria-describedby="resumehelp">続きから文字起こし</button>
         <p id="resumehelp" class="sub"></p>
       </div>
-      <p id="guide" class="sub">文を押すと直せます。言葉を選ぶと置き換えられます。<span class="vh">キーボードでは、選んだあとTabで操作へ移れます。</span></p>
+      <p id="guide" class="sub">文を押すと、音声を聞きながら直せます。言葉を選ぶと置き換えられます。<span class="vh">キーボードでは、選んだあとTabで操作へ移れます。</span></p>
       <div id="out"></div>
     </div>
   </section>
@@ -178,10 +178,17 @@
   <audio id="player" preload="metadata"></audio>
   <button type="button" id="tonow" class="small" hidden>再生中の文へ</button>
   <div id="controls">
+    <div id="listen" role="group" aria-label="編集中の文" hidden>
+      <button type="button" id="once">この文を再生</button>
+      <button type="button" id="repeat" aria-pressed="false">くり返す</button>
+      <button type="button" id="rewind">2秒戻る</button>
+      <button type="button" id="next" class="main">次の文</button>
+      <span class="sub">⌘ / Ctrl + Enter　再生・停止　　＋ Shift　くり返す　　Tab　次の文</span>
+    </div>
     <button type="button" id="back" class="quiet icon" aria-label="5秒戻る" title="5秒戻る（←）"><svg class="i"><use href="#i-back"/></svg></button>
     <button type="button" id="play" class="main icon" aria-label="再生" title="再生（スペース）"><svg class="i"><use href="#i-play"/></svg></button>
     <button type="button" id="fwd" class="quiet icon" aria-label="5秒進む" title="5秒進む（→）"><svg class="i"><use href="#i-fwd"/></svg></button>
-    <button type="button" id="clock" class="quiet" title="再生中の文へ移動"><span id="now">00:00</span><span class="sub"> / <span id="len">00:00</span></span></button>
+    <button type="button" id="clock" class="quiet" title="再生中の文へ移動"><span id="waiting" hidden>停止中<br>自動再開</span><span id="now">00:00</span><span class="sub"> / <span id="len">00:00</span></span></button>
     <div id="wave" role="slider" tabindex="0" aria-label="再生位置" aria-valuemin="0"><canvas></canvas></div>
     <select id="rate" aria-label="再生の速さ" title="再生の速さ"><option value="0.75">0.75倍</option><option value="1" selected>1倍</option><option value="1.25">1.25倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select>
     <button type="button" id="follow" class="quiet" aria-pressed="true" aria-label="自動スクロール" title="再生中の文に合わせて、自動でスクロールする"><span>自動<br>スクロール</span></button>

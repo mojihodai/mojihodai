@@ -1,6 +1,7 @@
 import { $ } from "./dom.js";
 
-export function setupIntro(audio) {
+export function setupIntro(player) {
+  const { audio } = player;
   const button = $("openintro"), dialog = $("intro"), video = dialog.querySelector("video");
   const note = $("intronote"), retry = $("introretry");
   // 配布用ソースには動画とサムネイルを同梱しない。
@@ -46,7 +47,7 @@ export function setupIntro(audio) {
   audio.addEventListener("play", () => { if (dialog.open) audio.pause(); });
   button.onclick = () => {
     if (dialog.open) return;
-    audio.pause(); dialog.showModal(); load();
+    player.stop(); dialog.showModal(); load();
   };
   retry.onclick = load;
   // close は次のフレームまで遅れることがある。対応ブラウザでは閉じる操作と同時に止める。

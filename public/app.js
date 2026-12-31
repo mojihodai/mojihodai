@@ -438,7 +438,7 @@ const opts = async () => {
 let touched = false; $("count").onchange = () => { touched = true; };
 $("diarize").onchange = () => { touched = true; store.set("diarize", $("diarize").checked ? "1" : "0"); opts(); };
 export function start({ file, on, count }) {
-  setupIntro(player.audio);
+  setupIntro(player);
   $("file").value = ""; $("count").value = count || "0";
   const saved = store.get("diarize");
   $("diarize").checked = on ?? (saved === "1");

@@ -1,5 +1,6 @@
 // 画面の下の再生バー。波形を話者の色で塗り、押した所へ移動する。
 import { $, setIcon, store } from "./dom.js";
+import { createListening } from "../lib/listen.js";
 import { clock } from "../lib/export.js";
 
 export { peaksOf } from "../lib/audio.js";
@@ -27,11 +28,69 @@ export function createPlayer({ onTime, onClock, onFail, onMove }) {
   function tick() {
     const t = audio.currentTime; if (t >= until) { until = Infinity; audio.pause(); if (back !== null) { audio.currentTime = back; back = null; } } $("now").textContent = clock(t); $("len").textContent = clock(duration);
     wave.setAttribute("aria-valuemax", Math.floor(duration)); wave.setAttribute("aria-valuenow", Math.floor(t)); wave.setAttribute("aria-valuetext", `${clock(t)} / ${clock(duration)}`);
-    redraw(); onTime(t, !audio.paused && until === Infinity); // 声や選んだ所だけを聞くときは、本文を追いかけない
+    redraw(); onTime(t, !audio.paused && !listen.limited && until === Infinity); // 声や選んだ所だけを聞くときは、本文を追いかけない
   }
-  const jump = (t, end = Infinity) => { if (!url) return; until = end; back = null; audio.currentTime = Math.max(0, Math.min(duration, t)); onMove(); tick(); }, seek = t => jump(t);
-  const play = (t, end = Infinity) => { if (!url) return; t !== undefined ? jump(t, end) : (until = end); onMove(); audio.play().catch(e => e.name === "AbortError" || console.warn(e)); };
-  const toggle = () => (audio.paused ? play() : audio.pause());
+  function jump(t, end = Infinity) {
+    if (!url) return;
+    until = end; back = null;
+    const to = Math.max(0, Math.min(duration, t));
+    // 同じ所へのシークを重ねると、連打したときに読み込み待ちのままになることがある。
+    if (!audio.seeking || Math.abs(to - audio.currentTime) > 0.001) audio.currentTime = to;
+    onMove(); tick();
+  }
+  function start(t, end = Infinity) {
+    if (!url) return;
+    if (t !== undefined) jump(t, end);
+    else { until = end; back = null; onMove(); }
+    audio.play().catch(e => { if (e.name !== "AbortError") { listen.cancel(); console.warn(e); } });
+  }
+  const listen = createListening(audio, start, buttons);
+  const bar = $("listen"), repeat = $("repeat");
+  let index = -1, loop = store.get("repeat") === "1", resumeLoop = false;
+  const release = () => { resumeLoop = false; listen.cancel(); };
+  const seek = t => { release(); jump(t); };
+  const play = (t, end) => { release(); start(t, end); };
+  const stop = () => { audio.pause(); listen.cancel(); };
+  function sentence(once = false) {
+    if (!ss[index]) return;
+    resumeLoop = !once && loop;
+    listen.sentence(ss[index], ss[index + 1], resumeLoop);
+  }
+  function toggle(fromHead = false) {
+    if (listen.active) stop();
+    else if (index >= 0 && loop && (fromHead || resumeLoop)) sentence();
+    else play(fromHead ? ss[index]?.start : undefined);
+  }
+
+  // ボタンを押しても本文からフォーカスを移さない。選択範囲と変換中の文字を保つ。
+  $("controls").onpointerdown = e => { if (index >= 0 && !e.target.closest("select")) e.preventDefault(); };
+  $("once").onclick = () => sentence(true);
+  $("rewind").onclick = () => listen.rewind();
+  repeat.setAttribute("aria-pressed", loop);
+  repeat.onclick = () => {
+    loop = !loop; repeat.setAttribute("aria-pressed", loop); store.set("repeat", loop ? "1" : "0");
+    if (loop) sentence(); else listen.cancel(true);
+  };
+
+  const viewport = window.visualViewport;
+  function lift() {
+    const bottom = index >= 0 && viewport?.scale === 1 ? Math.max(0, innerHeight - viewport.height - viewport.offsetTop) : 0;
+    $("dock").style.bottom = bottom ? `${bottom}px` : "";
+  }
+  viewport?.addEventListener("resize", lift); viewport?.addEventListener("scroll", lift);
+  function edit(i = -1) {
+    index = url ? i : -1; resumeLoop = false; listen.cancel(true);
+    bar.hidden = index < 0; lift();
+    $("next").disabled = !ss[index + 1];
+    if (index >= 0 && loop) sentence();
+  }
+  function buttons() {
+    const on = listen.active, label = listen.waiting ? "自動再開をやめる" : on ? "一時停止" : "再生";
+    $("waiting").hidden = !listen.waiting;
+    setIcon($("play"), on ? "pause" : "play"); $("play").setAttribute("aria-label", label); $("play").title = index < 0 ? `${label}（スペース）` : label;
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) listen.cancel(true); });
+  addEventListener("pagehide", () => listen.cancel(true));
 
   const none = $("noaudio").firstElementChild, missing = none.textContent;
   function notice(text = "", allow = false) {
@@ -44,8 +103,9 @@ export function createPlayer({ onTime, onClock, onFail, onMove }) {
   }
   audio.onerror = () => { if (!url || !audio.getAttribute("src")) return; api.open(null); none.textContent = "この音声は、このブラウザでは再生できません。MP3かWAVのファイルを選ぶと再生できます。"; onFail(); };
   audio.ontimeupdate = tick;
-  audio.onplay = audio.onpause = () => { const on = !audio.paused; setIcon($("play"), on ? "pause" : "play"); $("play").setAttribute("aria-label", on ? "一時停止" : "再生"); $("play").title = `${on ? "一時停止" : "再生"}（スペース）`; tick(); };
-  $("play").onclick = () => toggle(); $("clock").onclick = () => onClock(); $("back").onclick = () => seek(audio.currentTime - 5); $("fwd").onclick = () => seek(audio.currentTime + 5);
+  audio.onplay = audio.onpause = () => { listen.check(); buttons(); tick(); };
+  audio.onended = audio.onratechange = audio.onseeked = listen.check;
+  $("play").onclick = () => toggle(); $("clock").onclick = () => { release(); onClock(); }; $("back").onclick = () => seek(audio.currentTime - 5); $("fwd").onclick = () => seek(audio.currentTime + 5);
   $("rate").value = store.get("rate") || "1"; if (!$("rate").value) $("rate").value = "1";
   $("rate").onchange = () => { audio.playbackRate = audio.defaultPlaybackRate = +$("rate").value; store.set("rate", $("rate").value); };
   const point = e => { const r = wave.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * duration); };
@@ -55,10 +115,10 @@ export function createPlayer({ onTime, onClock, onFail, onMove }) {
   new ResizeObserver(redraw).observe(wave); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 
   const api = {
-    audio, seek, play, toggle, notice, get ready() { return !!url; }, get time() { return audio.currentTime; },
+    audio, seek, play, toggle, stop, edit, notice, input: composing => { if (index >= 0 && until === Infinity) listen.input(composing); }, get ready() { return !!url; }, get time() { return audio.currentTime; },
     /** file が null なら音声なし(保存した文字起こしを開いたとき) */
     open(file) {
-      audio.pause(); if (url) URL.revokeObjectURL(url); url = file ? URL.createObjectURL(file) : null;
+      edit(); until = Infinity; back = null; audio.pause(); if (url) URL.revokeObjectURL(url); url = file ? URL.createObjectURL(file) : null;
       if (url) { audio.src = url; audio.playbackRate = audio.defaultPlaybackRate = +$("rate").value; } else { audio.removeAttribute("src"); audio.load(); }
       $("controls").hidden = !url; notice(); tick();
     },

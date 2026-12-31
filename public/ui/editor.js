@@ -18,6 +18,7 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
   }));
 
   function render(speakerAt) {
+    if (editing) player.edit();
     editing = null; current = -1; hideSel(); spans = []; drafts = []; const many = state.names.length > 0;
     const choices = [...state.names.keys()].map(k => [k, name(k)]).concat([["new", "新しい話者"]]);
     out.classList.toggle("solo", !many);
@@ -53,7 +54,7 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
 
   /* ---- 再生中の文 ---- */
   /** 本文が見えている範囲。上に貼り付く操作や進み具合と、下の再生バーに隠れる所を除く */
-  const area = () => { const bottom = q => document.querySelector(q)?.getBoundingClientRect().bottom || 0, dock = $("dock").getBoundingClientRect(); return [Math.max(0, bottom("#tools"), bottom("#tools .acts"), bottom("#work")), dock.height ? dock.top : innerHeight]; };
+  const area = () => { const bottom = q => document.querySelector(q)?.getBoundingClientRect().bottom || 0, dock = $("dock").getBoundingClientRect(); return [Math.max(window.visualViewport?.offsetTop || 0, bottom("#tools"), bottom("#tools .acts"), bottom("#work")), dock.height ? dock.top : innerHeight]; };
   let part = 0; // 再生中の文の、どのあたりを話しているか(0〜1)
   /** 見せたい範囲 [上, 下]。1 画面に収まらない長い文は、話しているあたりだけ */
   const range = (e, room) => { const r = e.getBoundingClientRect(); if (r.height <= room - 8) return [r.top, r.bottom]; const y = r.top + r.height * (e === at ? part : 0); return [Math.max(r.top, y - 30), Math.min(r.bottom, y + 50)]; };
@@ -87,16 +88,25 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
   /** 要素の中の文字。改行(br や div)は空白 1 つとして数える */
   const raw = e => [...e.childNodes].map(n => (n.nodeName === "BR" ? " " : n.nodeType === 1 ? ` ${raw(n)}` : n.nodeValue)).join("");
   const plain = e => raw(e).replace(/\s+/g, " ").replace(/^ /, "");
+  // 編集用の段や画面キーボードで隠れたカーソルを見せる。再生位置は追わない。
+  function showCaret() {
+    const g = getSelection(); if (!editing || !g.isCollapsed || !editing.e.contains(g.focusNode)) return;
+    const [top, end] = area(), r = editing.e.getBoundingClientRect();
+    const bottom = r.height + 16 <= end - top ? r.bottom : g.getRangeAt(0).getBoundingClientRect().bottom;
+    if (bottom > end - 8) scrollBy(0, bottom - end + 8);
+  }
+  window.visualViewport?.addEventListener("resize", showCaret);
   function begin(e, point) {
     if (editing?.e === e) return; finish(); const i = spans.indexOf(e); if (i < 0) return;
     let r = null; if (point) { const p = document.caretPositionFromPoint?.(point.x, point.y); if (p) { r = document.createRange(); r.setStart(p.offsetNode, p.offset); } else r = document.caretRangeFromPoint?.(point.x, point.y); }
     try { e.contentEditable = "plaintext-only"; } catch { e.contentEditable = "true"; }
     e.spellcheck = false; e.setAttribute("role", "textbox"); e.setAttribute("aria-label", "文を編集"); editing = { e, before: state.ss[i].text }; e.focus({ preventScroll: true });
     if (!r || !e.contains(r.startContainer)) { r = document.createRange(); r.selectNodeContents(e); r.collapse(false); } getSelection().removeAllRanges(); getSelection().addRange(r);
+    player.edit(i); showCaret();
   }
   /** 編集中の文を確定する。DOM は作り直さない(押したボタンが消えないように) */
   function finish() {
-    if (!editing) return; const { e, before } = editing; editing = null;
+    if (!editing) return; const { e, before } = editing; editing = null; player.edit();
     e.contentEditable = "false"; e.removeAttribute("contenteditable"); e.removeAttribute("role"); e.removeAttribute("aria-label");
     const i = spans.indexOf(e), text = plain(e).trim(); if (i < 0) return;
     if (text === before) { e.textContent = before; return; }
@@ -110,13 +120,35 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
   const cancel = () => { if (editing) { editing.e.textContent = editing.before; const e = editing.e; finish(); e.focus({ preventScroll: true }); } };
   const step = (e, d) => { const n = spans[spans.indexOf(e) + d]; if (n) { if (!visible(n)) n.scrollIntoView({ block: "center" }); } return n; };
 
+  $("next").onclick = () => {
+    if (!editing || editing.composing) return;
+    const n = step(editing.e, 1); if (n) begin(n);
+  };
+  for (const type of ["compositionstart", "compositionend", "beforeinput", "input"]) out.addEventListener(type, ev => {
+    if (ev.target !== editing?.e) return;
+    if (type === "compositionstart" || type === "compositionend") editing.composing = type === "compositionstart";
+    player.input(editing.composing || ev.isComposing);
+    if (type === "input" && !editing.composing && !ev.isComposing) showCaret();
+  });
   out.addEventListener("click", ev => { const e = ev.target.closest(".s"); if (e && getSelection().isCollapsed) begin(e, { x: ev.clientX, y: ev.clientY }); });
   out.addEventListener("focusin", ev => { if (ev.target.classList.contains("s")) { for (const s of out.querySelectorAll('.s[tabindex="0"]')) s.tabIndex = -1; ev.target.tabIndex = 0; } });
-  out.addEventListener("focusout", ev => { if (editing && ev.target === editing.e) finish(); });
+  // 速度を選ぶ間だけ select にフォーカスを貸す。
+  const rate = $("rate");
+  out.addEventListener("focusout", ev => {
+    if (ev.target !== editing?.e) return;
+    if (ev.relatedTarget !== rate) return finish();
+    const g = getSelection(); if (g.rangeCount) editing.caret = g.getRangeAt(0).cloneRange();
+  });
+  rate.addEventListener("focusout", ev => { if (editing && ev.relatedTarget !== editing.e) finish(); });
+  rate.addEventListener("change", () => {
+    if (!editing || document.activeElement !== rate) return;
+    const { e, caret } = editing; e.focus({ preventScroll: true });
+    if (caret) { getSelection().removeAllRanges(); getSelection().addRange(caret); }
+  });
   out.addEventListener("keydown", ev => {
-    const e = ev.target; if (!e.classList.contains("s")) return; if (ev.isComposing || ev.keyCode === 229) { if (ev.key === "Tab") ev.preventDefault(); return; }
+    const e = ev.target; if (!e.classList.contains("s")) return; if (editing?.composing || ev.isComposing || ev.keyCode === 229) { if (ev.key === "Tab") ev.preventDefault(); return; }
     if (editing) {
-      if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); player.audio.paused ? player.play(state.ss[spans.indexOf(e)].start) : player.toggle(); }
+      if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); if (ev.shiftKey && player.ready) $("repeat").click(); else player.toggle(true); }
       else if (ev.key === "Enter") { ev.preventDefault(); finish(); e.focus({ preventScroll: true }); }
       else if (ev.key === "Escape") { ev.preventDefault(); cancel(); }
       else if (ev.key === "Tab" && !ev.shiftKey && picked() && (usable() || (showSel(), usable()))) { ev.preventDefault(); held = picked(); usable().focus(); }
