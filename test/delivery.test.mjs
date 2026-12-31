@@ -64,6 +64,10 @@ test("ローカル配信は分離ヘッダー、断片のキャッシュ、404 �
   assert.equal(image.status, 200);
   assert.equal(image.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   assert.equal(image.headers.get("cross-origin-resource-policy"), "cross-origin");
+  for (const [path, type] of [["/favicon.ico", "image/x-icon"], ["/apple-touch-icon.png", "image/png"]]) {
+    const icon = await get(path);
+    assert.equal(icon.status, 200); assert.equal(icon.headers.get("content-type"), type);
+  }
   const intro = await get("/media/intro.mp4");
   assert.equal(intro.status, 200);
   assert.equal(intro.headers.get("content-type"), "video/mp4");
