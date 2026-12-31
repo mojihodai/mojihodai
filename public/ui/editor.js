@@ -1,5 +1,6 @@
 // 本文の表示と編集。spans[i] と state.ss[i] は常に 1 対 1 に対応する。
 import { $, el, place, store, toast } from "./dom.js";
+import { createSearch } from "./search.js";
 import { clock } from "../lib/export.js";
 import { paragraphs, retime } from "../lib/transcript.js";
 import { setSpeaker } from "../lib/edit.js";
@@ -33,6 +34,7 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
       return el("div", { className: `p${many ? ` k${k % 8}` : ""}` }, meta, el("p", { className: "text" }, ...own));
     }));
     at = null; now(player.time, !player.audio.paused);
+    finder.refresh();
     if (speakerAt !== undefined) focusSpeaker(speakerAt);
   }
 
@@ -54,7 +56,12 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
 
   /* ---- 再生中の文 ---- */
   /** 本文が見えている範囲。上に貼り付く操作や進み具合と、下の再生バーに隠れる所を除く */
-  const area = () => { const bottom = q => document.querySelector(q)?.getBoundingClientRect().bottom || 0, dock = $("dock").getBoundingClientRect(); return [Math.max(window.visualViewport?.offsetTop || 0, bottom("#tools"), bottom("#tools .acts"), bottom("#work")), dock.height ? dock.top : innerHeight]; };
+  function area() {
+    const bottom = q => document.querySelector(q)?.getBoundingClientRect().bottom || 0;
+    const dock = $("dock").getBoundingClientRect(), v = window.visualViewport;
+    const top = Math.max(v?.offsetTop || 0, bottom("#tools"), bottom("#tools .actions"), bottom("#work"));
+    return [top, Math.min(dock.height ? dock.top : innerHeight, v ? v.offsetTop + v.height : innerHeight)];
+  }
   let part = 0; // 再生中の文の、どのあたりを話しているか(0〜1)
   /** 見せたい範囲 [上, 下]。1 画面に収まらない長い文は、話しているあたりだけ */
   const range = (e, room) => { const r = e.getBoundingClientRect(); if (r.height <= room - 8) return [r.top, r.bottom]; const y = r.top + r.height * (e === at ? part : 0); return [Math.max(r.top, y - 30), Math.min(r.bottom, y + 50)]; };
@@ -95,7 +102,6 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
     const bottom = r.height + 16 <= end - top ? r.bottom : g.getRangeAt(0).getBoundingClientRect().bottom;
     if (bottom > end - 8) scrollBy(0, bottom - end + 8);
   }
-  window.visualViewport?.addEventListener("resize", showCaret);
   function begin(e, point) {
     if (editing?.e === e) return; finish(); const i = spans.indexOf(e); if (i < 0) return;
     let r = null; if (point) { const p = document.caretPositionFromPoint?.(point.x, point.y); if (p) { r = document.createRange(); r.setStart(p.offsetNode, p.offset); } else r = document.caretRangeFromPoint?.(point.x, point.y); }
@@ -109,13 +115,14 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
     if (!editing) return; const { e, before } = editing; editing = null; player.edit();
     e.contentEditable = "false"; e.removeAttribute("contenteditable"); e.removeAttribute("role"); e.removeAttribute("aria-label");
     const i = spans.indexOf(e), text = plain(e).trim(); if (i < 0) return;
-    if (text === before) { e.textContent = before; return; }
+    if (text === before) { e.textContent = before; finder.refresh(); return; }
     if (text) { change(() => { state.ss = state.ss.with(i, retime(state.ss[i], text)); }, { quiet: true }); e.textContent = text; learn(before, text); }
     else {
       const p = e.closest(".p"); spans[current]?.classList.remove("now"); current = -1; spans.splice(i, 1); e.remove(); const first = p.querySelector(".s"); if (!first) p.remove(); if (spans.length && !spans.some(s => !s.tabIndex)) spans[Math.min(i, spans.length - 1)].tabIndex = 0;
       change(() => { state.ss = state.ss.toSpliced(i, 1); }, { quiet: true });
       if (first) { const t = clock(state.ss[spans.indexOf(first)].start), time = p.querySelector(".time"); time.textContent = t; if (time.matches("button")) time.setAttribute("aria-label", `${t} から再生`); p.querySelector(".who")?.setAttribute("aria-label", `${t} の発言の話者`); }
     }
+    finder.refresh();
   }
   const cancel = () => { if (editing) { editing.e.textContent = editing.before; const e = editing.e; finish(); e.focus({ preventScroll: true }); } };
   const step = (e, d) => { const n = spans[spans.indexOf(e) + d]; if (n) { if (!visible(n)) n.scrollIntoView({ block: "center" }); } return n; };
@@ -191,16 +198,34 @@ export function createEditor({ state, name, change, player, openFix, learn }) {
   $("selplay").onclick = () => { const p = target(), keys = !!held; if (!p) return; hideSel(); if (keys) focus(p.a); const s = state.ss[p.a]; player.play(s.words.length && p.from ? timeAt(s, p.from) : s.start); };
   const timeAt = (s, at) => { let n = 0; for (const w of s.words) { if (w.space && n) n++; if (n + w.text.length > at) return w.start; n += w.text.length; } return s.start; };
 
+  function highlight(key, hits) {
+    if (!globalThis.CSS?.highlights || !globalThis.Highlight || !globalThis.StaticRange) return false;
+    if (!hits.length) { CSS.highlights.delete(key); return true; }
+    const layer = new Highlight();
+    for (const { i, start, end } of hits) {
+      const n = spans[i].firstChild;
+      layer.add(new StaticRange({ startContainer: n, startOffset: start, endContainer: n, endOffset: end }));
+    }
+    CSS.highlights.set(key, layer); return true;
+  }
+  const finder = createSearch({ state, player, editor: {
+    picked, finish, hideSel, area, highlight, span: i => spans[i],
+    move(dy) { hand = performance.now(); away = true; scrollBy({ top: dy, behavior: "instant" }); },
+  } });
+  window.visualViewport?.addEventListener("resize", showCaret);
+
   return {
-    render, draft, finish, now, picked, hideSel, focus, clear: () => { finish(); spans = []; drafts = []; current = -1; at = null; away = false; $("tonow").hidden = true; out.replaceChildren(); },
+    closeSearch: finder.close, render, draft, finish, now, picked, hideSel, focus, clear: () => { finish(); spans = []; drafts = []; current = -1; at = null; away = false; $("tonow").hidden = true; out.replaceChildren(); },
     /** 再生中の文を画面に出す */
     reveal, resume, following: () => follow && !away && !!at && !player.audio.paused,
     get editing() { return !!editing; },
-    /** 置き換える所を本文に色で示す。find(text) は [{start, end}]。@returns 件数 */
+    /** 置き換える所を本文に色で示す */
     mark(find) {
-      if (!globalThis.CSS?.highlights) return; if (!find) return void CSS.highlights.delete("find"); const rs = [];
-      for (const e of spans) { const n = e.firstChild; if (n && rs.length < 20000) for (const m of find(e.textContent)) { const r = new StaticRange({ startContainer: n, startOffset: m.start, endContainer: n, endOffset: m.end }); rs.push(r); } }
-      CSS.highlights.set("find", new Highlight(...rs));
+      const hits = [];
+      if (find && globalThis.CSS?.highlights) for (let i = 0; i < spans.length && hits.length < 20000; i++) {
+        for (const m of find(spans[i].textContent)) hits.push({ i, ...m });
+      }
+      highlight("find", hits);
     },
   };
 }

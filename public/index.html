@@ -41,6 +41,7 @@
   <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M20 4.5V9h-4.5M19.4 9a8 8 0 1 0 .4 5M13.8 9.6h-3l-.4 2.7c1.7-.8 3.7-.1 3.7 1.5 0 1.7-2.4 2.2-3.9 1"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15 15 5 5"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M4 19.5h16"/></symbol>
@@ -150,12 +151,26 @@
   <section id="result" aria-label="文字起こしの結果" tabindex="-1">
     <div id="tools">
       <div class="name"><input id="title" aria-label="題名" maxlength="120" spellcheck="false" autocomplete="off"><p id="facts" class="sub"></p></div>
-      <div class="acts">
-        <p id="unsaved" class="sub" role="alert" hidden>自動保存できません。書き出してください。</p>
-        <button type="button" id="undo" class="quiet icon" aria-label="元に戻す" title="元に戻す" disabled><svg class="i"><use href="#i-undo"/></svg></button>
-        <button type="button" id="openfix"><svg class="i"><use href="#i-swap"/></svg>置き換え</button>
-        <button type="button" id="copy"><svg class="i"><use href="#i-copy"/></svg>コピー</button>
-        <button type="button" id="openexport" class="main"><svg class="i"><use href="#i-save"/></svg>書き出す</button>
+      <div class="actions">
+        <div class="acts">
+          <p id="unsaved" class="sub" role="alert" hidden>自動保存できません。書き出してください。</p>
+          <button type="button" id="undo" class="quiet icon" aria-label="元に戻す" title="元に戻す" disabled><svg class="i"><use href="#i-undo"/></svg></button>
+          <button type="button" id="opensearch" aria-expanded="false" aria-controls="search"><svg class="i"><use href="#i-search"/></svg>検索</button>
+          <button type="button" id="openfix"><svg class="i"><use href="#i-swap"/></svg>置き換え</button>
+          <button type="button" id="copy"><svg class="i"><use href="#i-copy"/></svg>コピー</button>
+          <button type="button" id="openexport" class="main"><svg class="i"><use href="#i-save"/></svg>書き出す</button>
+        </div>
+        <div id="search" role="search" aria-label="本文を検索" hidden>
+          <div class="term">
+            <input id="query" type="search" placeholder="本文を検索" aria-label="本文を検索" autocomplete="off" spellcheck="false" enterkeyhint="next">
+            <span id="found" class="sub"></span>
+          </div>
+          <span id="searchstatus" class="vh" role="status"></span>
+          <button type="button" id="previoushit" title="前へ（Shift + Enter）">前へ</button>
+          <button type="button" id="nexthit" title="次へ（Enter）">次へ</button>
+          <button type="button" id="hearhit"><svg class="i"><use href="#i-play"/></svg>聞く</button>
+          <button type="button" id="closesearch" class="quiet icon" aria-label="検索を閉じる" title="検索を閉じる（Esc）"><svg class="i"><use href="#i-close"/></svg></button>
+        </div>
       </div>
     </div>
     <details id="side" open>
@@ -172,7 +187,7 @@
         <button type="button" id="resume" class="main" aria-describedby="resumehelp">続きから文字起こし</button>
         <p id="resumehelp" class="sub"></p>
       </div>
-      <p id="guide" class="sub">文を押すと、音声を聞きながら直せます。言葉を選ぶと置き換えられます。<span class="vh">キーボードでは、選んだあとTabで操作へ移れます。</span></p>
+      <p id="guide" class="sub">文を押すと、音声を聞きながら直せます。言葉を選んで検索や置き換えができます。<span class="vh">キーボードでは、選んだあとTabで操作へ移れます。</span></p>
       <div id="out"></div>
     </div>
   </section>

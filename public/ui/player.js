@@ -123,6 +123,8 @@ export function createPlayer({ onTime, onClock, onFail, onMove }) {
       $("controls").hidden = !url; notice(); tick();
     },
     show(next) { ({ ss, peaks, duration } = next); tick(); },
+    /** 検索からの試し聞きは「この文を再生」と同じく 1 回だけ */
+    hear(i) { if (url && ss[i]) { resumeLoop = false; listen.sentence(ss[i], ss[i + 1], false); } },
     /** 同じ話者の声から、聞き分けやすい長さの文を選んで再生する */
     sample(k) {
       const from = audio.paused ? audio.currentTime : null, own = ss.filter(s => s.speaker === k), s = own.find(s => s.end - s.start >= 3 && s.end - s.start <= 12) || own.reduce((m, s) => (!m || s.end - s.start > m.end - m.start ? s : m), null);

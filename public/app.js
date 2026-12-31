@@ -56,7 +56,7 @@ change.undo = () => {
 /** 知らせの「元に戻す」用。そのあとに別の変更があれば戻さない */
 change.undoIf = mark => { settle(); if (past.at(-1) === mark) change.undo(); else toast("そのあとに変更があります。上の「元に戻す」で順に戻せます。"); };
 function forgetUndo() { past.length = 0; $("undo").disabled = true; }
-function reset() { attached = pending = null; $("unsaved").hidden = true; forgetUndo(); }
+function reset() { editor.closeSearch(); attached = pending = null; $("unsaved").hidden = true; forgetUndo(); }
 
 /* ---- 自動保存 ---- */
 let timer = null, unsaved = false, version = 0, trimmed = null, writing = Promise.resolve();
@@ -178,7 +178,7 @@ function status(text, done = null, measure = false, from = 0) {
 const say = text => ($("say").textContent = text);
 const pct = d => `${Math.floor(d * 100)}%`, mb = n => (n / 1e6).toFixed(0), loading = (what, put) => (a, b) => put(`${what}をダウンロードしています ${mb(a)}${b ? ` / ${mb(b)}` : ""} MB`, b ? a / b : null);
 function setBusy(b) {
-  busy = b; document.body.classList.toggle("busy", b); for (const id of ["home", "file", "attach", "resume", "resplit", "recount", "title", "undo", "openfix", "copy", "openexport"]) $(id).disabled = b;
+  busy = b; document.body.classList.toggle("busy", b); for (const id of ["home", "file", "attach", "resume", "resplit", "recount", "title", "undo", "opensearch", "openfix", "copy", "openexport"]) $(id).disabled = b;
   $("body").inert = b && state.ss.length > 0; // 分け直しの間に直した内容が消えないように
   if (!b) { $("cancelnote").hidden = $("nextstep").hidden = true; output.finish(); $("undo").disabled = !past.length; document.title = TITLE; } b ? awake() : lock?.release().catch(() => {});
 }
@@ -235,7 +235,7 @@ async function transcribe(f, resume = false) {
     if (!resume) {
       own(null); file = f; reset(); editor.clear();
       Object.assign(state, { id: newId(), title: f.name.replace(/\.[^.]+$/, "") || f.name, duration: 0, created: Date.now(), ss: [], names: [], peaks: null, audioKey: null, max: $("diarize").checked ? +$("count").value : 0, resume: null }); unsaved = false;
-    }
+    } else editor.closeSearch();
     const prev = state.resume, separate = prev ? prev.diar || state.names.length > 0 : $("diarize").checked;
     $("workname").textContent = f.name; $("steps").lastElementChild.hidden = !separate; dock(false); view("work"); scrollTo(0, 0);
     step("read"); say("音声を読み込んでいます"); put("音声を読み込んでいます");
