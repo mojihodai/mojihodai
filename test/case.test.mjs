@@ -101,3 +101,11 @@ test("URLのクエリが文や保存の境目で分かれても整形しない",
     assert.deepEqual(appendWords(a.ss, a.tail, ws.slice(i), same), all);
   }
 });
+
+test("英字: 機種名の後ろの語と、カタカナと組になる表記も整える", () => {
+  for (const [from, to] of [
+    ["iphone17proを買う", "iPhone17Proを買う"], ["iphone17promaxです", "iPhone17ProMaxです"], ["windows11の設定", "Windows11の設定"],
+    ["gemini3proを使う", "gemini3proを使う"], ["l5sとa1", "L5SとA1"],
+    ["tシャツとyシャツ", "TシャツとYシャツ"], ["eメールを送る", "Eメールを送る"], ["vsコードで書く", "VSコードで書く"], ["aとtの値", "aとtの値"]
+  ]) assert.equal(letterCase(from), to);
+});

@@ -51,8 +51,8 @@ function list(text) {
 
 function spelling(key, isolated) {
   if (names.has(key)) return names.get(key);
-  const model = /^(iphone|ipad|ipod|ios|macbook|windows|chatgpt|gpt)(\d+)$/.exec(key);
-  if (model && (isolated || names.has(model[1]))) return (names.get(model[1]) || local.get(model[1])) + model[2];
+  const model = /^(iphone|ipad|ipod|ios|macbook|windows|chatgpt|gpt)(\d+)((?:pro|max|plus|air|mini)*)$/.exec(key);
+  if (model && (isolated || names.has(model[1]))) return (names.get(model[1]) || local.get(model[1])) + model[2] + model[3].replace(/pro|max|plus|air|mini/g, s => s[0].toUpperCase() + s.slice(1));
   if (!isolated) return;
   if (local.has(key)) return local.get(key);
   // 単独の1文字は変数や記号とも区別できない。数字に続く単位だけは扱う。
@@ -61,11 +61,14 @@ function spelling(key, isolated) {
   const measure = /^(\d+)([a-z]+)(\d*)$/.exec(key);
   if (measure && units.has(measure[2])) return measure[1] + units.get(measure[2]) + measure[3];
   if (units.has(key)) return units.get(key);
-  if (/^[a-z]{2,4}$/.test(key) || /\d/.test(key)) return key.toUpperCase();
+  // 型番は短い英字と数字の組み合わせだけ。長い英字を含むものは、知らない名前として残す。
+  if (/^[a-z]{2,4}$/.test(key) || (/\d/.test(key) && !/[a-z]{5}/.test(key))) return key.toUpperCase();
 }
 
 const japanese = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/u;
 const latin = /[a-z]/i;
+// カタカナと組になって決まる表記。
+const joined = /^(?:[ty]シャツ|eメール|vsコード)/i;
 
 function neighbor(text, i, step) {
   while (i >= 0 && i < text.length && /['",:;()\s-]/.test(text[i])) i += step;
@@ -95,7 +98,7 @@ export function letterCase(text, inAddress = false) {
       const at = start + i, end = at + word.length;
       if (!latin.test(word)) continue;
       const adjacent = neighbor(plain, at - 1, -1) || neighbor(plain, end, 1);
-      const target = spelling(word.toLowerCase(), ja && !adjacent);
+      const target = !adjacent && joined.test(plain.slice(at)) ? word.toUpperCase() : spelling(word.toLowerCase(), ja && !adjacent);
       if (!target) continue;
       for (let j = at; j < end; j++) {
         if (latin.test(plain[j])) out[j] = /[A-Z]/.test(target[j - at]) ? out[j].toUpperCase() : out[j].toLowerCase();
