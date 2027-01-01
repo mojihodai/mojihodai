@@ -27,7 +27,7 @@ const ASR = ["asr", "vad"], DIAR = ["diar", "diarGraph", "ort"]; // ダウンロ
 const asr = new Asr(), diar = new Diarizer(), history = createHistory();
 /** 開いている文字起こし。ss と names は書き換えず、必ず新しい配列に差し替える(元に戻すため) */
 const state = { id: null, title: "", duration: 0, created: 0, ss: [], names: [], peaks: null, audioKey: null, max: 0, resume: null }; // max: 話者の最大人数(0 は自動)
-let file = null, attached = null, busy = false, job = 0, pending = null; // pending: 前回の保存から認識が済んだ分
+let file = null, attached = null, busy = false, job = 0, pending = null; // pending: 認識中の本文と再開位置
 const name = k => (k < 0 || k === undefined ? "" : state.names[k] || `話者${k + 1}`);
 /** 画面を切り替える。前の文字起こしに対して開いていた画面は、別の文字起こしに効かないように閉じる */
 const view = v => { hush(); editor.hideSel(); if (document.body.dataset.view !== "work") for (const d of document.querySelectorAll("dialog[open]")) d.close(); document.body.dataset.view = v; }; // 待つ間に開いた辞書は、入力の途中かもしれないので閉じない
@@ -217,8 +217,7 @@ function fixPrefix() { state.resume = { ...state.resume, tail: null, fixed: stat
 /** 認識中の塊は含めず、語と再開位置を一緒に確定する。 */
 function checkpoint(final = false) {
   if (!pending?.cursor) return;
-  const { words, cursor, info } = pending, prev = state.resume;
-  const { ss, tail } = appendWords(state.ss, prev?.tail, words, dict.apply, state.duration);
+  const { ss, tail, cursor, info } = pending, prev = state.resume;
   state.ss = ss;
   if (final) {
     if (prev?.autoTitle && state.title.endsWith(suffix)) state.title = state.title.slice(0, -suffix.length);
@@ -227,7 +226,7 @@ function checkpoint(final = false) {
     if (!prev && info.autoTitle) state.title += suffix;
     state.resume = { ...info, ...cursor, tail };
   }
-  pending.words = []; pending.cursor = null; pending.at = performance.now();
+  pending.cursor = null; pending.at = performance.now();
   keep(); flush();
 }
 
@@ -266,11 +265,14 @@ async function transcribe(f, resume = false) {
     const total = clock(state.duration), from = (prev?.offset || 0) / pcm.length;
     stage.at = performance.now(); say("文字を起こしています"); put(`文字を起こしています ${clock(from * state.duration)} / ${total}`, from);
     const info = { key, diar: separate, autoTitle: prev?.autoTitle ?? !state.title.endsWith(suffix), fixed: prev?.fixed || 0 };
-    pending = { info, words: [], cursor: null, at: 0 };
+    pending = { info, ss: state.ss, tail: prev?.tail, cursor: null, at: 0 };
     await asr.run(pcm, (words, done, cursor) => {
       alive(); put(`文字を起こしています ${clock(cursor.offset / RATE)} / ${total}`, done, true, from);
-      if (words.length) { pending.words.push(...words); editor.draft(dict.apply(sentences(words))); }
-      if (!pending.words.length && !state.resume) return;
+      if (words.length) {
+        const at = pending.tail?.at ?? pending.ss.length;
+        Object.assign(pending, appendWords(pending.ss, pending.tail, words, dict.apply, duration));
+        editor.draft(pending.ss.slice(at), at);
+      } else if (!state.resume && !pending.cursor) return;
       pending.cursor = cursor;
       if (done < 1 && (!pending.at || performance.now() - pending.at >= 15000)) { checkpoint(); saveNote(); }
     }, { resume: prev || undefined });

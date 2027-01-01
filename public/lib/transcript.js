@@ -1,6 +1,9 @@
 // 認識結果(1 文字ごとの時刻つき)と話者区間から、文と段落を組み立てる。
+import { addressContinues, caseWords } from "./case.js";
+
 const END = /[。？！?!]$/, LATIN = /[A-Za-z0-9]$/;
 
+const breaks = (prev, w) => END.test(prev.text) || w.start - prev.end > 1.5;
 export const textOf = ws => ws.reduce((s, w) => s + (s && (w.space || (!w.join && LATIN.test(s) && /^[A-Za-z0-9]/.test(w.text))) ? " " : "") + w.text, "");
 const clean = ws => ws.filter(w => w.text.trim()).map(w => ({ ...w, text: w.text.trim() }));
 
@@ -46,15 +49,20 @@ export function smooth(words, sp, { minSec = 0.9, minWords = 2, reach = 4 } = {}
   return out;
 }
 
+function sentence(words, speaker, duration) {
+  const start = words[0].start, end = Math.min(duration, Math.max(words.at(-1).end, start + 0.1));
+  return { start, end, speaker, words, text: textOf(words) };
+}
+
 /** @returns {{start, end, speaker, words, text}[]} 1 文ずつ */
 export function sentences(raw, turns = null, duration = Infinity) {
   const words = clean(raw), sp = turns ? smooth(words, assign(words, turns)) : words.map(() => -1), out = []; let cur = null;
   words.forEach((w, i) => {
     const prev = words[i - 1];
-    if (!cur || END.test(prev.text) || sp[i] !== cur.speaker || w.start - prev.end > 1.5) out.push((cur = { speaker: sp[i], words: [] }));
+    if (!cur || breaks(prev, w) || sp[i] !== cur.speaker) out.push((cur = { speaker: sp[i], words: [] }));
     cur.words.push(w);
   });
-  return out.map(s => ({ start: s.words[0].start, end: Math.min(duration, Math.max(s.words.at(-1).end, s.words[0].start + 0.1)), speaker: s.speaker, words: s.words, text: textOf(s.words) }));
+  return out.map(s => sentence(s.words, s.speaker, duration));
 }
 
 /** 途中で直した範囲は文を作り直さず、最も長く重なる話者を補う。 */
@@ -117,11 +125,33 @@ export function retime(s, text) {
 
 // 辞書は文ごとに一度だけ当てる。次の塊とつながり得る末尾の1文だけ、置き換え前の語から作り直す。
 // 末尾が辞書で丸ごと消える場合もあるので、戻る位置は置き換え後の文数で覚える。
-export function appendWords(ss, tail, words, apply, duration) {
-  const next = sentences(tail ? tail.words.concat(words) : words, null, duration);
+export function appendWords(ss, tail, words, apply, duration = Infinity) {
+  const raw = tail ? tail.words.concat(words) : words;
+  // 旧版の途中記録には fixed がない。保存済みの部分の表記は触らない。
+  const fixed = tail ? tail.fixed ?? tail.words.length : 0;
+  const next = [];
+  let start = 0, prev, inAddress = tail?.inAddress ?? false;
+  function add(end) {
+    const group = raw.slice(start, end);
+    next.push(sentence(clean(caseWords(group, fixed - start, inAddress)), -1, duration));
+  }
+  // 空白も英文の手がかりなので、clean で除く前の文を使う。
+  for (const [i, w] of raw.entries()) {
+    if (!w.text.trim()) continue;
+    if (prev && breaks(prev, w)) {
+      add(i);
+      inAddress = addressContinues(next.at(-1).text, inAddress);
+      start = i;
+    }
+    prev = w;
+  }
+  if (prev) add(raw.length);
   const last = next.at(-1), open = last && !END.test(last.words.at(-1).text);
   if (open) next.pop();
   const out = (tail ? ss.slice(0, tail.at) : ss).concat(apply(next));
-  if (!open) return { ss: out, tail: null };
-  return { ss: out.concat(apply([last])), tail: { at: out.length, words: last.words } };
+  if (!open) {
+    const query = last && addressContinues(last.text, inAddress);
+    return { ss: out, tail: query ? { at: out.length, words: [], fixed: 0, inAddress: true } : null };
+  }
+  return { ss: out.concat(apply([last])), tail: { at: out.length, words: raw.slice(start), fixed: Math.max(0, fixed - start), inAddress } };
 }

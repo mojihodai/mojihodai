@@ -13,10 +13,19 @@ export function createEditor({ state, name, change, player, dictionary, learn })
   /* ---- 表示 ---- */
   const time = (t, onclick) => (!player.ready ? el("span", { className: "time", textContent: clock(t) }) : el("button", { type: "button", className: "time", textContent: clock(t), title: "ここから再生", attr: { "aria-label": `${clock(t)} から再生` }, onclick }));
   /** 文字起こしの途中で、できた文を足していく(まだ編集できない) */
-  const draft = ss => out.append(...paragraphs(ss).map(q => {
-    const start = q[0].start, own = q.map(s => el("span", { textContent: s.text })), text = el("p", { className: "text" }, ...own); own.forEach((e, i) => drafts.push({ start: q[i].start, end: q[i].end, e }));
-    return el("div", { className: "p" }, el("div", { className: "meta" }, time(start, () => player.play(start))), text);
-  }));
+  function draft(ss, from = drafts.length) {
+    // 次の塊で表記や辞書の一致が変わる、未確定の末尾1文だけを差し替える。
+    if (from < drafts.length) {
+      const { e } = drafts.pop();
+      if (current === from) current = -1;
+      if (e.parentElement.childElementCount === 1) e.closest(".p").remove();
+      else e.remove();
+    }
+    out.append(...paragraphs(ss).map(q => {
+      const start = q[0].start, own = q.map(s => el("span", { textContent: s.text })), text = el("p", { className: "text" }, ...own); own.forEach((e, i) => drafts.push({ start: q[i].start, end: q[i].end, e }));
+      return el("div", { className: "p" }, el("div", { className: "meta" }, time(start, () => player.play(start))), text);
+    }));
+  }
 
   function render(speakerAt) {
     if (editing) player.edit();
