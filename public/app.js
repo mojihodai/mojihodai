@@ -26,7 +26,7 @@ const ASR = ["asr", "vad"], DIAR = ["diar", "diarGraph", "ort"]; // ダウンロ
 
 const asr = new Asr(), diar = new Diarizer(), history = createHistory();
 /** 開いている文字起こし。ss と names は書き換えず、必ず新しい配列に差し替える(元に戻すため) */
-const state = { id: null, title: "", duration: 0, created: 0, ss: [], names: [], peaks: null, audioKey: null, max: 0, resume: null }; // max: 話者の最大人数(0 は自動)
+const state = { id: null, title: "", duration: 0, created: 0, ss: [], names: [], peaks: null, audioKey: null, max: 0, resume: null, skipped: null }; // max: 話者の最大人数(0 は自動)
 let file = null, attached = null, busy = false, job = 0, pending = null; // pending: 認識中の本文と再開位置
 const name = k => (k < 0 || k === undefined ? "" : state.names[k] || `話者${k + 1}`);
 /** 画面を切り替える。前の文字起こしに対して開いていた画面は、別の文字起こしに効かないように閉じる */
@@ -77,7 +77,10 @@ async function write() {
   if (busy && state.resume && stage.name === "asr") saveNote();
 }
 const newId = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`;
-const pack = () => { const { id, title, duration, created, ss, names, peaks, max, audioKey, resume } = state; return { id, title, duration, created, updated: Date.now(), ss, names, peaks, max, audioKey, ...(resume ? { resume } : {}) }; };
+function pack() {
+  const { id, title, duration, created, ss, names, peaks, max, audioKey, resume, skipped } = state;
+  return { id, title, duration, created, updated: Date.now(), ss, names, peaks, max, audioKey, ...(resume ? { resume } : {}), ...(skipped ? { skipped } : {}) };
+}
 
 /**
  * 1 つの文字起こしは 1 つのタブだけで開く(別々に直して片方が消えるのを防ぐ)。
@@ -192,6 +195,9 @@ document.addEventListener("visibilitychange", () => { if (busy && !document.hidd
 
 /** 失敗の知らせ。最初の画面では選ぶボタンのすぐ下、ほかでは本文の上に出す */
 function fail(text) { document.body.dataset.view === "start" ? $("panel").after($("error")) : $("result").before($("error")); $("errortext").textContent = text; $("error").hidden = false; $("error").scrollIntoView({ block: "nearest" }); }
+function warnSkipped(skipped) {
+  if (skipped?.length) fail(`聞き取れなかった所があります: ${skipped.map(([a, b]) => `${clock(a)}〜${clock(b)}`).join("、")}`);
+}
 const reason = e => (e instanceof TypeError && /fetch|load failed|network/i.test(e.message) ? "通信に失敗しました。接続を確認して、もう一度お試しください。" : e?.message || String(e));
 $("errorclose").onclick = () => ($("error").hidden = true);
 
@@ -221,7 +227,7 @@ function checkpoint(final = false) {
   state.ss = ss;
   if (final) {
     if (prev?.autoTitle && state.title.endsWith(suffix)) state.title = state.title.slice(0, -suffix.length);
-    state.audioKey = info.key; state.resume = null;
+    state.audioKey = info.key; state.resume = null; state.skipped = cursor.skipped || null;
   } else {
     if (!prev && info.autoTitle) state.title += suffix;
     state.resume = { ...info, ...cursor, tail };
@@ -237,7 +243,7 @@ async function transcribe(f, resume = false) {
   return work(async (alive, put) => {
     if (!resume) {
       own(null); file = f; reset(); editor.clear();
-      Object.assign(state, { id: newId(), title: f.name.replace(/\.[^.]+$/, "") || f.name, duration: 0, created: Date.now(), ss: [], names: [], peaks: null, audioKey: null, max: $("diarize").checked ? +$("count").value : 0, resume: null }); unsaved = false;
+      Object.assign(state, { id: newId(), title: f.name.replace(/\.[^.]+$/, "") || f.name, duration: 0, created: Date.now(), ss: [], names: [], peaks: null, audioKey: null, max: $("diarize").checked ? +$("count").value : 0, resume: null, skipped: null }); unsaved = false;
     } else editor.closeSearch();
     const prev = state.resume, separate = prev ? prev.diar || state.names.length > 0 : $("diarize").checked;
     $("workname").textContent = f.name; $("steps").lastElementChild.hidden = !separate; dock(false); view("work"); scrollTo(0, 0);
@@ -276,10 +282,10 @@ async function transcribe(f, resume = false) {
       pending.cursor = cursor;
       if (done < 1 && (!pending.at || performance.now() - pending.at >= 15000)) { checkpoint(); saveNote(); }
     }, { resume: prev || undefined });
-    alive(); const { skipped } = asr, released = asr.finish();
+    alive(); const released = asr.finish();
     if (!pending.cursor) throw new Error("話し声が見つかりませんでした。音の入ったファイルか確かめてください。");
     checkpoint(true); pending = null; await released; alive();
-    if (skipped.length) fail(`聞き取れなかった所があります: ${skipped.map(([a, b]) => `${clock(a)}〜${clock(b)}`).join("、")}`);
+    warnSkipped(state.skipped);
     if (separate) try { await split(state.max, pcm, alive, put, info.fixed); } catch (e) { if (e.aborted) throw e; console.error(e); fail(`話者を分けられませんでした。文字起こしはそのまま使えます。（${reason(e)}）`); }
     finished(); say("文字起こしが完了しました");
   }, text => { if (pending?.cursor || state.resume || state.ss.length) { partial(); fail(`途中で止まりました。ここまでの文章は使えます。（${text}）`); } else { blank(); fail(text); } });
@@ -444,14 +450,15 @@ async function drop({ id, title }) {
 async function reopen(id) {
   const me = ++visit, mine = await hold(id, 800); if (!mine) return void (me === visit && toast("この文字起こしは別のタブで開いています。そのタブで続けてください。"));
   let r; try { r = await latest(id); } catch (e) { console.warn(e); } if (me !== visit || busy) return mine(); if (!r) { mine(); toast("開けませんでした。"); return recent(); } own(mine);
-  file = null; diar.result = null; reset(); Object.assign(state, { id: r.id, title: r.title, duration: r.duration, created: r.created, ss: r.ss, names: r.names, peaks: r.peaks, audioKey: r.audioKey || null, max: r.max || 0, resume: r.resume || null }); unsaved = false; $("error").hidden = true; player.open(null); show(); scrollTo(0, 0);
+  file = null; diar.result = null; reset(); Object.assign(state, { id: r.id, title: r.title, duration: r.duration, created: r.created, ss: r.ss, names: r.names, peaks: r.peaks, audioKey: r.audioKey || null, max: r.max || 0, resume: r.resume || null, skipped: r.skipped || null }); unsaved = false; $("error").hidden = true; player.open(null); show();
+  warnSkipped(r.resume?.skipped || r.skipped); scrollTo(0, 0);
 }
 $("clearall").onclick = async () => { if (!confirm("最近の文字起こしをすべて削除しますか？ 元には戻せません。")) return; wiped++; hush(); let left = 0;
   try { for (const id of new Set([...(await history.list()).map(r => r.id), ...rescued()])) if (!(await using(id, async () => { await history.remove(id); store.remove(RESCUE + id); }))) left++; } catch (e) { console.warn(e); toast("削除できませんでした。"); }
   if (left) toast(`別のタブで開いている${left}件は残しました。`); recent(); };
 /** 何も開いていない最初の画面にする */
 function blank() {
-  player.open(null); editor.clear(); reset(); Object.assign(state, { id: null, ss: [], names: [], peaks: null, audioKey: null, max: 0, resume: null }); $("error").hidden = true; own(null); player.show(state); for (const id of ["preview", "exname", "exnotice", "workname", "names"]) $(id).replaceChildren(); $("title").value = ""; unsaved = false; file = null; diar.result = null; view("start"); opts();
+  player.open(null); editor.clear(); reset(); Object.assign(state, { id: null, ss: [], names: [], peaks: null, audioKey: null, max: 0, resume: null, skipped: null }); $("error").hidden = true; own(null); player.show(state); for (const id of ["preview", "exname", "exnotice", "workname", "names"]) $(id).replaceChildren(); $("title").value = ""; unsaved = false; file = null; diar.result = null; view("start"); opts();
 }
 async function home() {
   if (busy || !(await leave("今の文字起こしは保存できていません。閉じますか？"))) return;

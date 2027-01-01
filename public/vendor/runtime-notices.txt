@@ -3,6 +3,7 @@
 THIRD_PARTY.txt と ort-ThirdPartyNotices.txt を補うものです。原文のまま載せています。
 
 A. chibi*.wasm、chibi.js（Rust 1.101.0 4fe83d837、wasm-bindgen 0.2.130 で作成）
+   tinyasr*.wasm（Rust 1.101.0 4fe83d837 と 1.103.0-nightly 543beefeb で作成）
    Rust 標準ライブラリ   Copyright (c) The Rust Project Contributors   MIT または Apache-2.0（Apache-2.0 を選択）
    dlmalloc（Rust 版）  MIT または Apache-2.0（Apache-2.0 を選択）
    compiler-builtins    MIT と Apache-2.0 WITH LLVM-exception

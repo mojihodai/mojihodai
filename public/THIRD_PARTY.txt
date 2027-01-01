@@ -19,6 +19,17 @@ Copyright 2026 The Mojihodai Authors
    発話判定には tinyasr の一部を変更して使用  Apache-2.0（LICENSE.txt）
    https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84
    Silero VAD、ONNX 読み込み、行列計算を抜粋し、40 ms ごとに発話の有無を返すようにしました。
+   v1.7.0 を開いたままのタブ用に限り、次の旧版の部品も配信しています。
+   tinyasr（認識エンジンと日本語モデル）  Apache-2.0
+   エンジンは日本語向けに変更（変更点は v1.7.0 のソースの engine/CHANGES.md）。モデルは変更せずに使用
+   workers/asr.js と workers/asr-helper.js の並列計算は、tinyasr の web/index.html を変更したもの
+   https://github.com/dkaraush/tinyasr
+   https://huggingface.co/TelegramMessenger/TinyASR
+   提供元によると、モデルは主に ESPnet の YODAS v3 で学習されています（学習用の音声は、このアプリに含みません）。
+   YODAS v3 は CC BY 4.0、収集元の音声は CC BY 3.0 と説明されています。
+   https://huggingface.co/datasets/espnet/yodas3
+   https://creativecommons.org/licenses/by/4.0/   https://creativecommons.org/licenses/by/3.0/
+   WebAssembly に組み込まれた Rust の標準ライブラリなどの表示: vendor/runtime-notices.txt
 2. Silero VAD（発話の検出）  MIT   https://github.com/snakers4/silero-vad
 3. Nemotron 3 Diarization（話者分離、NVIDIA）  OpenMDW-1.1
    https://huggingface.co/nvidia/Nemotron-3-Diarization

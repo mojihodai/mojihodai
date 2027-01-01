@@ -2,12 +2,14 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { legacy } from "./pack.mjs";
 
 export const archive = "public/source.tar.gz";
 export const introFiles = ["public/media/intro.mp4", "public/media/intro.png"];
+const oldParts = [...legacy.keys()].filter(path => path.startsWith("public/data/"));
 const note = `モデルの断片は同じサイトの /data/ にあります。
 public/lib/assets.js にある各 path のファイルを public/data/ に置いてください。
-node tools/pack.mjs --unpack で断片を検証し、元のファイルを models/ に復元できます。
+${oldParts.length ? "旧タブ向けの配信を含めて公開前検査をする場合は、次の断片も同じ場所に置いてください。\n" + oldParts.join("\n") + "\n" : ""}node tools/pack.mjs --unpack で断片を検証し、元のファイルを models/ に復元できます。
 紹介動画とサムネイル（${introFiles.join("、")}）は Apache-2.0 の対象外のため、このアーカイブには含めていません。
 npm start で起動できます。詳しくは README.md をお読みください。
 `;

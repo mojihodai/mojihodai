@@ -118,3 +118,14 @@ test("途中の位置だけ一覧に出し、同じ履歴を完成版で置き�
   assert.ok(!("audioKey" in (await h.list())[0]));
   assert.deepEqual((await h.list()).map(x => [x.id, "offset" in x]), [["a", false], ["old", false]]);
 });
+
+test("飛ばした区間は途中と完了の本文に残し、一覧と飛ばさなかった記録には入れない", async () => {
+  const h = createHistory({ idb: fakeIdb() }), r = record("a", 2), skipped = [[10.78, 20.08]];
+  await h.put({ ...r, resume: { offset: 480000, skipped } });
+  assert.deepEqual((await h.get("a")).resume.skipped, skipped);
+  await h.put({ ...r, skipped });
+  assert.deepEqual(await h.get("a"), { ...r, skipped });
+  assert.ok(!("skipped" in (await h.list())[0]));
+  await h.put({ ...r, skipped: [] });
+  assert.deepEqual(await h.get("a"), r);
+});

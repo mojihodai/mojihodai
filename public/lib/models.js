@@ -1,6 +1,8 @@
 // gzip の断片単位で取得・検証・保存する。展開したデータは共有しない。
 import { assets } from "./assets.js";
 
+const reload = "新しい版が公開されています。ページを再読み込みしてください。";
+const compatible = assets.asr.format === "gguf";
 const CACHE = "mojiokoshi-models-v3", active = new Map();
 const held = new Map(); // 先読みしたのに保存できなかった断片。捨てて取り直さないように、使うまで持つ(先読みはそこでやめるので 1 つだけ)
 const list = names => [...new Set(typeof names === "string" ? [names] : names)];
@@ -10,6 +12,7 @@ const storage = (async () => {
   let cache;
   try {
     cache = await caches.open(CACHE);
+    if (!compatible) return cache; // 切り替え中に旧一覧を読んだら、保存したモデルには触れない
     const keep = new Set(parts(Object.keys(assets)).map(url));
     for (const k of await caches.keys()) if (k.startsWith("mojiokoshi-models-") && k !== CACHE) await caches.delete(k);
     for (const k of await cache.keys()) if (!keep.has(k.url)) await cache.delete(k);
@@ -70,7 +73,7 @@ async function download(part, job) {
       if (!r.ok) {
         permanent = (r.status !== 404 || i > 0) && r.status < 500 && // 404 は、公開直後の古い応答がブラウザに残っていることがあるので 1 度だけ取り直す
           r.status !== 429 && r.status !== 408;
-        if (r.status === 404 && permanent) throw new Error("新しい版が公開されています。ページを再読み込みしてください。");
+        if (r.status === 404 && permanent) throw new Error(reload);
         if (permanent) throw new Error("モデルを取得できませんでした (" + r.status + ")");
         delay = r.headers.get("Retry-After");
         throw new TypeError("モデルの取得に失敗しました (" + r.status + ")");
@@ -148,6 +151,7 @@ function join(part, progress, signal, early) {
 const stopped = () => Object.assign(new Error("中止しました"), { aborted: true });
 /** signal で中止できる。saveOnly は先読み用で、保存だけして展開しない */
 export async function fetchModels(names, onProgress, { signal, saveOnly = false } = {}) {
+  if (!compatible && list(names).includes("asr")) throw new Error(reload);
   if (saveOnly && !await storage) return; // 保存できない環境で先読みすると、2 度取ることになる
   const all = parts(names), total = all.reduce((s, p) => s + p.size, 0);
   const buffers = [], stored = await Promise.all(all.map(present));

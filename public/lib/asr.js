@@ -7,6 +7,17 @@ import { filler, missed, MIN_GAP, voiceLevel } from "./gaps.js";
 const stopped = () => Object.assign(new Error("中止しました"), { aborted: true });
 const names = ["asr", "vad"];
 
+// 補完の失敗は元の塊に重なることがある。確定した再開位置の配列は書き換えない。
+function mergeSkipped(ranges) {
+  const out = [];
+  for (const [a, b] of [...ranges].sort((x, y) => x[0] - y[0])) {
+    const last = out.at(-1);
+    if (last && a < last[1]) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
 export function workerCount(device) {
   const mobile = device.userAgentData?.mobile || /Android|iPhone|iPad|iPod|Mobile/i.test(device.userAgent) ||
     (device.platform === "MacIntel" && device.maxTouchPoints > 1);
@@ -23,7 +34,7 @@ async function runtime(signal) {
     return r.arrayBuffer();
   };
   const [glue, functions, worker, relaxed] = await Promise.all([
-    get("../vendor/chibi.js"), get("./chibi.js"), get("../workers/asr.js"), get("../vendor/chibi-relaxed.wasm")
+    get("../vendor/chibi.js"), get("./chibi.js"), get("../workers/asr-v2.js"), get("../vendor/chibi-relaxed.wasm")
   ]);
   const wasm = WebAssembly.validate(relaxed) ? relaxed : await get("../vendor/chibi.wasm");
   return { wasm, script: new Blob([glue, "\n", functions, "\n", worker], { type: "text/javascript" }) };
@@ -123,7 +134,7 @@ export class Asr {
         alive(); this.close();
         if (e2.aborted || ++this.bad >= 3) throw e2;
         console.warn("認識できない区間を飛ばします:", a / RATE, b / RATE, e2);
-        this.skipped.push([a / RATE, b / RATE]); return [];
+        this.skipped = mergeSkipped([...this.skipped, [a / RATE, b / RATE]]); return [];
       }
     }
     alive(); this.bad = 0;
@@ -133,7 +144,7 @@ export class Asr {
   /** onWords(words, 済んだ割合, 再開位置): words は {text, start, end, join, piece}。時刻は録音の先頭からの秒 */
   async run(pcm, onWords, { recover = true, resume = {} } = {}) {
     const gen = this.gen, alive = () => { if (this.gen !== gen) throw stopped(); };
-    let { id = 0, last = 0, level = null } = resume; this.recovered = 0; this.skipped = []; this.bad = 0;
+    let { id = 0, last = 0, level = null } = resume; this.recovered = 0; this.skipped = mergeSkipped(resume.skipped || []); this.bad = 0;
     // from〜to 秒に声があるのに文字がなければ、そこだけ認識し直す。何か出たら残りの隙間も同じように調べる
     // room: 調べてよい長さの上限。毎回 0.3 秒以上短くするので必ず終わる(時刻が端に寄ると同じ区間を繰り返すため)
     const fill = async (from, to, room = Infinity) => {
@@ -172,7 +183,7 @@ export class Asr {
       // 塊の終わりの隙間は次の塊の頭とまとめて調べる。長く空いたら待たずに調べる
       const tail = ws.reduce((t, w) => Math.max(t, w.end), last), now = b === pcm.length || end - tail > 6, out = await weave(ws, last, now ? end : tail);
       alive();
-      last = now ? end : tail; onWords(out, b / pcm.length, { offset: b, id, last, level });
+      last = now ? end : tail; onWords(out, b / pcm.length, { offset: b, id, last, level, ...(this.skipped.length ? { skipped: this.skipped } : {}) });
       alive();
       if (task && pool === this.workers) send(task.w);
     }

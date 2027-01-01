@@ -203,3 +203,24 @@ test("並列の初期化失敗は全員破棄し、1 Worker で続ける", async
   asr.stop();
   assert.ok(workers.at(-1).terminated);
 });
+
+test("塊と補完の失敗をまとめ、再開前の区間を保持する。確定済みの位置は変えない", async t => {
+  t.mock.method(console, "warn", () => {});
+  const failed = [], fault = (a, b) => {
+    if (a < 15 * RATE && b > 15 * RATE) {
+      failed.push([a / RATE, b / RATE]); throw new Error("故障");
+    }
+  };
+  const rows = await collect(mock(2, fault)), cursor = rows[1][2];
+  assert.equal(failed.length, 4);
+  assert.ok(!("skipped" in rows[0][2]));
+  assert.ok(failed[2][0] < failed[0][0]);
+  assert.deepEqual(cursor.skipped, [[failed[2][0], failed[0][1]]]);
+  const asr = mock(1);
+  assert.deepEqual(await collect(asr, cursor), rows.slice(2));
+  assert.deepEqual(asr.skipped, cursor.skipped);
+  const more = mock(1, a => { if (a === chunks[2][0]) throw new Error("別の故障"); });
+  await more.run(pcm, () => {}, { resume: cursor, recover: false });
+  assert.deepEqual(more.skipped, [...cursor.skipped, chunks[2].map(x => x / RATE)]);
+  assert.equal(cursor.skipped.length, 1);
+});

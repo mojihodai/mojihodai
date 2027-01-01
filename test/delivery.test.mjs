@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { files } from "../tools/pack.mjs";
+import { files, legacy } from "../tools/pack.mjs";
 import { source } from "../tools/source.mjs";
 import { parseHeaders, server } from "../serve.mjs";
 
@@ -29,8 +29,19 @@ test("gzip の二重圧縮を避け、再現可能な断片から元のファイ
   await rename(join(cwd, "models"), join(cwd, "before"));
   run("--unpack");
   for (const [f, b] of raw) assert.deepEqual(await readFile(join(cwd, "models", f)), b);
+  await writeFile(join(data, "0123456789abcdef.bin"), "未登録");
+  assert.throws(() => run("--unpack"), /不要な断片/);
+  const old = [...legacy.keys()].filter(path => path.startsWith("public/data/"));
+  for (const path of old) await copyFile(path, join(cwd, path));
+  run(); run("--unpack");
+  assert.equal((await readdir(data)).length, raw.size + old.length);
   await writeFile(join(data, names[0]), "破損");
   assert.throws(() => run("--unpack"), /断片が一致しません/);
+  if (old.length) {
+    await writeFile(join(cwd, old[0]), "破損");
+    assert.throws(() => run(), /旧版のファイルが一致しません/);
+    assert.throws(() => run("--unpack"), /旧版のファイルが一致しません/);
+  }
 });
 
 test("_headers はパスに合う規則を結合し、! で外して再設定する", () => {

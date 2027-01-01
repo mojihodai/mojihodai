@@ -49,7 +49,7 @@ try {
   if (count > 20000) fail("20,000 ファイルを超えています");
   for (const f of ["LICENSE", "public/LICENSE.txt", "public/THIRD_PARTY.txt", "public/vendor/runtime-notices.txt", "public/index.html", "public/404.html", "public/app.js", ...introFiles, "engine/src/lib.rs", "engine/web/build.sh",
     "engine/CHIBI-LICENSE", "engine/Cargo.lock", "engine/timing.patch", "engine/crates/asr-v2/src/web.rs", "engine/crates/core/src/lib.rs",
-    "public/lib/chibi.js", "public/workers/asr.js", "public/vendor/chibi.js", "public/vendor/chibi.wasm", "public/vendor/chibi-relaxed.wasm", "test", archive]) {
+    "public/lib/chibi.js", "public/workers/asr-v2.js", "public/vendor/chibi.js", "public/vendor/chibi.wasm", "public/vendor/chibi-relaxed.wasm", "test", archive]) {
     if (!await stat(f).then(s => s.size > 0, () => false)) fail("必要なファイルがありません " + f);
   }
   for (const f of ["public/LICENSE.txt", "engine/LICENSE"]) if (await read(f) !== await read("LICENSE")) fail("ライセンスの全文が LICENSE と違います " + f);

@@ -14,7 +14,7 @@ function fixture(name, cuts) {
     data.set(path, bytes); parts.push({ path, sha256, size: bytes.length });
     begin = end;
   }
-  assets[name] = { parts, size: b.length };
+  assets[name] = { ...assets[name], parts, size: b.length };
 }
 fixture("asr", [10, 22]); fixture("vad", []);
 const asr = assets.asr, vad = assets.vad, path = url => new URL(url.url || url).pathname;
@@ -178,4 +178,15 @@ test("やり直し待ちの間に中止したら、そのあと取りに行か�
   const m = await setup(t, { request: () => new Response(null, { status: 503 }) }), ctrl = new AbortController();
   const p = m.prefetch(["asr"], null, ctrl.signal); while (!m.calls.length) await new Promise(r => setTimeout(r, 5));
   ctrl.abort(); await assert.rejects(p, { aborted: true }); await new Promise(r => setTimeout(r, 1200)); assert.equal(m.calls.length, 1);
+});
+
+test("旧版のモデル一覧なら再読み込みを案内し、保存済みの断片を消さない", async t => {
+  const format = asr.format;
+  delete asr.format; t.after(() => { asr.format = format; });
+  const m = await setup(t);
+  await m.modelSize(["asr", "vad"]);
+  await assert.rejects(m.prefetch("asr"), /新しい版が公開されています。ページを再読み込みしてください。/);
+  await assert.rejects(m.fetchModels(["asr", "vad"]), /再読み込み/);
+  assert.ok(m.db.has("/data/old.bin"));
+  assert.deepEqual(m.deleted, []); assert.deepEqual(m.calls, []);
 });

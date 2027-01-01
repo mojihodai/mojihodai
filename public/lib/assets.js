@@ -1,6 +1,7 @@
 // tools/pack.mjs で生成
 export const assets = {
   "asr": {
+    "format": "gguf",
     "size": 27896248,
     "sha256": "bb75d87423529301c7d666af5e356277a72989445db98236bfdeea42967bbca6",
     "gzip": false,
