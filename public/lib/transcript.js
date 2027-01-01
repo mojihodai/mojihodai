@@ -20,7 +20,7 @@ export function assign(words, turns) {
 }
 
 /** 語ごとの話者の細かい揺れをならす。1 文の中のごく短い塊は隣に合わせ、替わり目は近くの読点や間に寄せる */
-export function smooth(words, sp, { minSec = 0.3, minWords = 2, reach = 2 } = {}) {
+export function smooth(words, sp, { minSec = 0.9, minWords = 2, reach = 4 } = {}) {
   const out = new Array(words.length).fill(-1), len = q => words[q.b - 1].end - words[q.a].start;
   const stop = c => /[、。，,？?！!]$/.test(words[c - 1].text) || words[c].start - words[c - 1].end >= 0.15;
   const inNumber = c => /[0-9.,]$/.test(words[c - 1].text) && /^[0-9.,万億兆千百十]/.test(words[c].text);

@@ -94,11 +94,12 @@ test("gaps: 既知の声より小さくても、周囲より12 dB大きい音が
 
 test("smooth: 揺れをならし、替わり目を近くの読点や間に寄せ、数字の途中では切らない", async () => {
   const { smooth } = await import("../public/lib/transcript.js");
-  const mk = (t, gapAt = -1) => { let at = 0; return [...t.matchAll(/[^、。][、。]?/g)].map(([text], i) => { if (i === gapAt) at += 0.3; return { text, start: at, end: (at += 0.1) }; }); };
+  const mk = (t, gapAt = -1) => { let at = 0; return [...t.matchAll(/[^、。][、。]?/g)].map(([text], i) => { if (i === gapAt) at += 0.3; return { text, start: at, end: (at += 0.2) }; }); };
   const sp = (n, k) => Array.from({ length: n }, (_, i) => +(i >= k)), at = (ws, k) => smooth(ws, sp(ws.length, k)).indexOf(1);
   assert.equal(at(mk("ああああああいいいいいい。"), 6), 6); assert.equal(at(mk("ああああああいいいいいい。", 7), 6), 7);
   assert.equal(at(mk("あああああ、いいいいいいい。"), 6), 5); assert.equal(at(mk("先週だけで10万回を超えました。"), 7), 5);
   assert.deepEqual([...new Set(smooth(mk("ああああああああ。"), [0, 0, 0, 1, 0, 0, 0, 0]))], [0]);
+  assert.deepEqual([...new Set(smooth(mk("ああああああいいいああああああ。"), [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0]))], [0]); // 文の途中の 0.6 秒
 });
 
 test("編集: 空白を保ち、文頭への挿入や長い英字でも字幕の時刻が進む", () => {
