@@ -29,7 +29,7 @@ async function inspect(dir) {
   let count = 0;
   for (const item of await readdir(dir, { withFileTypes: true })) {
     const path = dir + "/" + item.name;
-    if (item.name.startsWith(".") || ["node_modules", "models", "_worker.js", "functions", "_redirects", ...Object.values(files)].includes(item.name) || /\.(?:onnx(?:_data)?|tzf|safetensors)(?:\.gz)?$/i.test(path)) fail("公開に不要なファイルです " + path);
+    if (item.name.startsWith(".") || ["node_modules", "models", "_worker.js", "functions", "_redirects", ...Object.values(files)].includes(item.name) || /\.(?:onnx(?:_data)?|gguf|tzf|safetensors)(?:\.gz)?$/i.test(path)) fail("公開に不要なファイルです " + path);
     if (item.isDirectory()) { count += await inspect(path); continue; }
     if (!item.isFile()) fail("通常ファイルではありません " + path);
     if ((await stat(path)).size > 25 * 1024 ** 2) fail("25 MiB を超えています " + path);
@@ -47,7 +47,9 @@ try {
   await config();
   const count = await inspect("public");
   if (count > 20000) fail("20,000 ファイルを超えています");
-  for (const f of ["LICENSE", "public/LICENSE.txt", "public/THIRD_PARTY.txt", "public/vendor/runtime-notices.txt", "public/index.html", "public/404.html", "public/app.js", ...introFiles, "engine/src/lib.rs", "engine/web/build.sh", "test", archive]) {
+  for (const f of ["LICENSE", "public/LICENSE.txt", "public/THIRD_PARTY.txt", "public/vendor/runtime-notices.txt", "public/index.html", "public/404.html", "public/app.js", ...introFiles, "engine/src/lib.rs", "engine/web/build.sh",
+    "engine/CHIBI-LICENSE", "engine/Cargo.lock", "engine/timing.patch", "engine/crates/asr-v2/src/web.rs", "engine/crates/core/src/lib.rs",
+    "public/lib/chibi.js", "public/workers/asr.js", "public/vendor/chibi.js", "public/vendor/chibi.wasm", "public/vendor/chibi-relaxed.wasm", "test", archive]) {
     if (!await stat(f).then(s => s.size > 0, () => false)) fail("必要なファイルがありません " + f);
   }
   for (const f of ["public/LICENSE.txt", "engine/LICENSE"]) if (await read(f) !== await read("LICENSE")) fail("ライセンスの全文が LICENSE と違います " + f);

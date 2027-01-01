@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 
-export const files = { asr: "ja.tzf.gz", vad: "silero_vad.onnx.gz", diar: "diarization.onnx_data", diarGraph: "diarization.onnx", ort: "ort-wasm-simd-threaded.wasm" };
+export const files = { asr: "chibi-asr-v2-int8.gguf", vad: "silero_vad.onnx.gz", diar: "diarization.onnx_data", diarGraph: "diarization.onnx", ort: "ort-wasm-simd-threaded.wasm" };
 export const hash = b => createHash("sha256").update(b).digest("hex");
 export const limit = 20 * 1024 ** 2;
 const pathFor = sha => "/data/" + sha.slice(0, 16) + ".bin";

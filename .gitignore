@@ -1,6 +1,6 @@
 node_modules/
 .DS_Store
-engine/web/wasm/target/
+engine/target/
 /models/
 .wrangler/
 /public/source.tar.gz

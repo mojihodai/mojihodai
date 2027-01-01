@@ -1,0 +1,290 @@
+diff --git a/crates/asr-v2/src/fillers.rs b/crates/asr-v2/src/fillers.rs
+index 4f19162..3f88cf9 100644
+--- a/crates/asr-v2/src/fillers.rs
++++ b/crates/asr-v2/src/fillers.rs
+@@ -1,3 +1,4 @@
++// Modified locally to expose full-utterance token timing.
+ //! A text without its fillers, as infer.py's without_fillers takes them out: the tokens that write one, and those that the
+ //! model spells in ordinary characters. A spelled one goes only where a filler's token could stand, and so ends in its own
+ //! 、: あの before a noun stays.
+@@ -8,6 +9,11 @@ const DROPPED: char = '\0';
+ /// The text of `shown`, what each token writes. A spelled filler goes at the start, and after a filler token, one of
+ /// `before` or another spelled one that goes.
+ pub fn without_fillers<'t>(shown: impl Iterator<Item = &'t str>, fillers: &[String], before: &str) -> String {
++    filter(shown, fillers, before, |_| ())
++}
++
++pub fn filter<'t>(shown: impl Iterator<Item = &'t str>, fillers: &[String], before: &str,
++                  mut keep: impl FnMut(usize)) -> String {
+     let mut text = String::new();
+     for s in shown {
+         if fillers.iter().any(|f| f == s) { text.push(DROPPED) } else { text.push_str(s) }
+@@ -20,6 +26,7 @@ pub fn without_fillers<'t>(shown: impl Iterator<Item = &'t str>, fillers: &[Stri
+             continue;
+         }
+         if c != DROPPED {
++            keep(text.len() - rest.len());
+             out.push(c);
+         }
+         rest = &rest[c.len_utf8()..];
+diff --git a/crates/asr-v2/src/recognize.rs b/crates/asr-v2/src/recognize.rs
+index d4acafe..18c1227 100644
+--- a/crates/asr-v2/src/recognize.rs
++++ b/crates/asr-v2/src/recognize.rs
+@@ -1,3 +1,4 @@
++// Modified locally to expose full-utterance token timing.
+ //! The model of a file, and recognition of a whole utterance or of one as its samples arrive, as infer.py computes them.
+ use std::collections::HashMap;
+ use std::rc::Rc;
+@@ -139,6 +140,18 @@ impl<'a> Model<'a> {
+     /// that `encode` adds makes beam search often write a short interjection such as あっ！ on digital silence, as the
+     /// package's does.
+     pub fn recognize(&self, samples: &[f32], mut search: Search, now: &dyn Fn() -> f64, see: See) -> Result<(Vec<u32>, Time), String> {
++        self.decode(samples, &mut search, now, see, None)
++    }
++
++    pub fn timed(&self, samples: &[f32], mut search: Search, now: &dyn Fn() -> f64)
++        -> Result<(Vec<u32>, Time, Vec<(f64, f32)>), String> {
++        let mut events = Vec::new();
++        let (tokens, time) = self.decode(samples, &mut search, now, &mut |_, _| (), Some(&mut events))?;
++        Ok((tokens, time, events))
++    }
++
++    fn decode(&self, samples: &[f32], search: &mut Search, now: &dyn Fn() -> f64, see: See,
++              events: Option<&mut Vec<(f64, f32)>>) -> Result<(Vec<u32>, Time), String> {
+         let start = now();
+         let feats = self.frontend.features(&[samples, &vec![0.0; self.config.tail * self.frontend.hop]].concat());
+         see("features", &feats);
+@@ -152,7 +165,13 @@ impl<'a> Model<'a> {
+         let heard = now();
+         let x = self.encode(feats, see);
+         let encoded = now();
+-        search.advance(&self.transducer, &x);
++        if let Some(events) = events {
++            let hop = 2 * self.frontend.hop * self.config.network.output_downsample;
++            let path = search.timed(&self.transducer, &x);
++            events.extend(path.emissions.iter().map(|&(i, p)| ((i * hop) as f64 / 16000.0, p)));
++        } else {
++            search.advance(&self.transducer, &x);
++        }
+         Ok((search.tokens(&self.transducer).to_vec(), Time { frontend: heard - start, encoder: encoded - heard, search: now() - encoded }))
+     }
+
+diff --git a/crates/asr-v2/src/search.rs b/crates/asr-v2/src/search.rs
+index 3a13601..dd3c658 100644
+--- a/crates/asr-v2/src/search.rs
++++ b/crates/asr-v2/src/search.rs
+@@ -1,3 +1,4 @@
++// Modified locally to expose full-utterance token timing.
+ //! Greedy and modified beam search over the encoder's output, as search.py computes them, resumable: `advance` takes the
+ //! next frames, and `tokens` is the best hypothesis so far. Both write at most one token a frame.
+ use chibi_core::ops;
+@@ -5,6 +6,13 @@ use chibi_core::ops;
+ use crate::transducer::{BLANK, Transducer};
+ use crate::words::Dictionary;
+
++#[derive(Clone, Default)]
++pub struct Trace {
++    // A single alignment, separate from the summed score used for pruning and ranking.
++    score: f64,
++    pub emissions: Vec<(usize, f32)>,
++}
++
+ pub enum Search {
+     Greedy(Greedy),
+     Beam(Beam),
+@@ -14,18 +22,34 @@ impl Search {
+     /// Width 1 without a dictionary is greedy search. `penalty` is taken from the blank's logit.
+     pub fn new(beam: usize, penalty: f32, dictionary: Option<Dictionary>) -> Self {
+         if beam == 1 && dictionary.is_none() {
+-            return Search::Greedy(Greedy { penalty, tokens: Vec::new(), predicted: Vec::new() });
++            return Search::Greedy(Greedy { trace: None, penalty, tokens: Vec::new(), predicted: Vec::new() });
+         }
+-        let first = Hypothesis { tokens: Vec::new(), score: 0.0, word: 0 };
++        let first = Hypothesis { trace: None, tokens: Vec::new(), score: 0.0, word: 0 };
+         Search::Beam(Beam { beam, penalty, dictionary, hypotheses: vec![first], predicted: Vec::new() })
+     }
+
+     /// Reads the encoder's output [frames, dim].
+     pub fn advance(&mut self, t: &Transducer, frames: &[f32]) {
+-        for frame in t.project_frames(frames).chunks_exact(t.width()) {
++        self.decode(t, frames);
++    }
++
++    pub fn timed(&mut self, t: &Transducer, frames: &[f32]) -> &Trace {
++        match self {
++            Search::Greedy(s) => s.trace = Some(Trace::default()),
++            Search::Beam(s) => s.hypotheses[0].trace = Some(Trace::default()),
++        }
++        self.decode(t, frames);
++        match self {
++            Search::Greedy(s) => s.trace.as_ref().unwrap(),
++            Search::Beam(s) => s.best(t).trace.as_ref().unwrap(),
++        }
++    }
++
++    fn decode(&mut self, t: &Transducer, frames: &[f32]) {
++        for (index, frame) in t.project_frames(frames).chunks_exact(t.width()).enumerate() {
+             match self {
+-                Search::Greedy(s) => s.step(t, frame),
+-                Search::Beam(s) => s.step(t, frame),
++                Search::Greedy(s) => s.step(t, frame, index),
++                Search::Beam(s) => s.step(t, frame, index),
+             }
+         }
+     }
+@@ -33,12 +57,13 @@ impl Search {
+     pub fn tokens(&self, t: &Transducer) -> &[u32] {
+         match self {
+             Search::Greedy(s) => &s.tokens,
+-            Search::Beam(s) => s.best(t),
++            Search::Beam(s) => &s.best(t).tokens,
+         }
+     }
+ }
+
+ pub struct Greedy {
++    trace: Option<Trace>,
+     penalty: f32,
+     tokens: Vec<u32>,
+     /// The joiner's part of the predictor's output for `tokens`; empty until the first frame.
+@@ -46,7 +71,7 @@ pub struct Greedy {
+ }
+
+ impl Greedy {
+-    fn step(&mut self, t: &Transducer, frame: &[f32]) {
++    fn step(&mut self, t: &Transducer, frame: &[f32], index: usize) {
+         if self.predicted.is_empty() {
+             self.predicted = t.project_predicted(&t.predict(&t.history(&self.tokens)));
+         }
+@@ -54,6 +79,10 @@ impl Greedy {
+         logits[BLANK as usize] -= self.penalty;
+         let token = ops::argmax(&logits) as u32;
+         if token != BLANK {
++            if let Some(trace) = &mut self.trace {
++                ops::log_softmax(&mut logits);
++                trace.emissions.push((index, logits[token as usize]));
++            }
+             self.tokens.push(token);
+             self.predicted.clear();
+         }
+@@ -61,6 +90,7 @@ impl Greedy {
+ }
+
+ struct Hypothesis {
++    trace: Option<Trace>,
+     tokens: Vec<u32>,
+     /// The log-probability of all its paths in the beam, dictionary bonuses included.
+     score: f64,
+@@ -79,7 +109,7 @@ pub struct Beam {
+ }
+
+ impl Beam {
+-    fn step(&mut self, t: &Transducer, frame: &[f32]) {
++    fn step(&mut self, t: &Transducer, frame: &[f32], index: usize) {
+         // The predictor sees only the last tokens, so hypotheses that end alike share a row of logits.
+         let mut histories: Vec<Vec<Option<u32>>> = Vec::new();
+         let rows: Vec<usize> = self.hypotheses.iter().map(|h| {
+@@ -101,7 +131,7 @@ impl Beam {
+             ops::log_softmax(row);
+         }
+         let mut best = Best::new(self.beam);
+-        for (source, (h, row)) in self.hypotheses.iter().zip(rows).enumerate() {
++        for (source, (h, row)) in self.hypotheses.iter().zip(rows.iter().copied()).enumerate() {
+             let row = &logits[row * t.vocab..][..t.vocab];
+             let score = h.score as f32;
+             let Some(dictionary) = &mut self.dictionary else {
+@@ -119,15 +149,29 @@ impl Beam {
+         let mut merged: Vec<Hypothesis> = Vec::with_capacity(self.beam);
+         for (score, source, token) in best.kept {
+             let (h, score) = (&self.hypotheses[source], f64::from(score));
++            let trace = h.trace.clone().map(|mut path| {
++                // Equal prefixes have the same dictionary state and bonuses. Only the frame scores vary.
++                let p = logits[rows[source] * t.vocab + token as usize];
++                path.score += f64::from(p);
++                if token != BLANK {
++                    path.emissions.push((index, p));
++                }
++                path
++            });
+             let mut tokens = h.tokens.clone();
+             if token != BLANK {
+                 tokens.push(token);
+             }
+             match merged.iter_mut().find(|m| m.tokens == tokens) {
+-                Some(same) => same.score = same.score.max(score) + (-(same.score - score).abs()).exp().ln_1p(),
++                Some(same) => {
++                    same.score = same.score.max(score) + (-(same.score - score).abs()).exp().ln_1p();
++                    if let (Some(old), Some(new)) = (&mut same.trace, trace) {
++                        if new.score > old.score { *old = new; }
++                    }
++                }
+                 None => {
+                     let word = self.dictionary.as_ref().map_or(0, |d| d.step(h.word, token));
+-                    merged.push(Hypothesis { tokens, score, word });
++                    merged.push(Hypothesis { tokens, score, word, trace });
+                 }
+             }
+         }
+@@ -136,7 +180,7 @@ impl Beam {
+
+     /// The best hypothesis by its score over its length, the predictor's first context counted, without the bonus of a
+     /// word it has not finished.
+-    fn best(&self, t: &Transducer) -> &[u32] {
++    fn best(&self, t: &Transducer) -> &Hypothesis {
+         let mean = |h: &Hypothesis| {
+             let unfinished = self.dictionary.as_ref().map_or(0.0, |d| d.unfinished(h.word));
+             (h.score + unfinished) / (h.tokens.len() + t.context()) as f64
+@@ -147,7 +191,7 @@ impl Beam {
+                 best = h;
+             }
+         }
+-        &best.tokens
++        best
+     }
+ }
+
+diff --git a/crates/asr-v2/src/web.rs b/crates/asr-v2/src/web.rs
+index 3bd6d6f..a76a235 100644
+--- a/crates/asr-v2/src/web.rs
++++ b/crates/asr-v2/src/web.rs
+@@ -1,3 +1,4 @@
++// Modified locally to expose full-utterance token timing.
+ use std::rc::Rc;
+
+ use wasm_bindgen::JsCast;
+@@ -70,14 +71,31 @@ impl Recognizer {
+         Ok(Recognizer { model: Rc::new(model) })
+     }
+
+-    /// 16 kHz audio in -1..1, a whole utterance -> {text, tokens, time} as JSON, `time` the milliseconds of each stage.
++    /// 16 kHz audio in -1..1, a whole utterance -> {text, tokens, time, events, indices} as JSON, `time` the milliseconds of each stage.
+     pub fn recognize(&self, samples: &[f32], beam: Option<usize>, blank_penalty: Option<f32>, words: Vec<String>,
+                      word_score: Option<f64>, fillers: Option<bool>) -> Result<String, JsError> {
+         let options = Options { beam, blank_penalty, words, word_score, fillers };
+-        let (tokens, time) = self.model.recognize(finite(samples)?, self.search(Mode::Full, &options)?, &|| now(), &mut |_, _| ())
++        let (tokens, time, events) = self.model.timed(finite(samples)?, self.search(Mode::Full, &options)?, &|| now())
+             .map_err(|e| JsError::new(&e))?;
+         let time = serde_json::json!({ "frontend": time.frontend, "encoder": time.encoder, "search": time.search });
+-        Ok(serde_json::json!({ "text": self.model.text(&tokens, fillers), "tokens": tokens, "time": time }).to_string())
++        let c = &self.model.config;
++        let shown = tokens.iter().map(|&t| c.tokens[t as usize].as_str());
++        let mut indices = Vec::new();
++        let text = if fillers.unwrap_or(c.write_fillers) {
++            for (i, s) in shown.clone().enumerate() {
++                indices.extend(s.chars().map(|_| i));
++            }
++            shown.collect()
++        } else {
++            // filter replaces each filler token by one byte before removing spelled fillers.
++            let mut owner = Vec::new();
++            for (i, s) in shown.clone().enumerate() {
++                let n = if c.fillers.iter().any(|f| f == s) { 1 } else { s.len() };
++                owner.extend(std::iter::repeat_n(i, n));
++            }
++            crate::fillers::filter(shown, &c.fillers, &c.filler_before, |at| indices.push(owner[at]))
++        };
++        Ok(serde_json::json!({ "text": text, "tokens": tokens, "time": time, "events": events, "indices": indices }).to_string())
+     }
+
+     /// A Stream for one utterance or one session. It keeps its Recognizer's model.

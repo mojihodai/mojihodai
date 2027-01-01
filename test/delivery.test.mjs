@@ -24,7 +24,7 @@ test("gzip の二重圧縮を避け、再現可能な断片から元のファイ
   assert.equal(names.length, raw.size);
   assert.ok(!names.includes("0123456789abcdef.bin"));
   const chunks = await Promise.all(names.map(f => readFile(join(data, f))));
-  assert.ok(chunks.some(b => b.equals(raw.get(files.asr))));
+  assert.ok(chunks.some(b => b.equals(raw.get(files.vad))));
   run(); assert.deepEqual(await readFile(manifest), js);
   await rename(join(cwd, "models"), join(cwd, "before"));
   run("--unpack");

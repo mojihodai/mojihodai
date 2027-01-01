@@ -1,19 +1,19 @@
 // tools/pack.mjs で生成
 export const assets = {
   "asr": {
-    "size": 38764152,
-    "sha256": "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7",
-    "gzip": true,
+    "size": 27896248,
+    "sha256": "bb75d87423529301c7d666af5e356277a72989445db98236bfdeea42967bbca6",
+    "gzip": false,
     "parts": [
       {
-        "path": "/data/b8bb4d85f893c2a4.bin",
+        "path": "/data/354666905837f875.bin",
         "size": 20971520,
-        "sha256": "b8bb4d85f893c2a4aecb840836d06ecc2566c6cda7520b4c7552682419c75fe2"
+        "sha256": "354666905837f8750df2e4d246e237b858dc23a9b6575f9cee187cc404ebcf74"
       },
       {
-        "path": "/data/e5f0ebe43a0ac124.bin",
-        "size": 17792632,
-        "sha256": "e5f0ebe43a0ac124d60ede71f183ed692027719d5441e6a626f4e30108b17589"
+        "path": "/data/bd43d1a590e3d9fc.bin",
+        "size": 6924728,
+        "sha256": "bd43d1a590e3d9fcdf82dfbdf25c6738f06c081d0e4425714182442a31a7aac6"
       }
     ]
   },

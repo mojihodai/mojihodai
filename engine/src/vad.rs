@@ -1,3 +1,4 @@
+// Modified from tinyasr to use std formatting.
 //! Silero VAD v5 / v6 (16 kHz branch of silero_vad.onnx): speech probability per 512-sample chunk.
 //!
 //! STFT as a convolution (256-sample window, hop 128) -> magnitude -> 4 convolutions (k=3) with ReLU -> LSTM cell
@@ -8,8 +9,6 @@ use alloc::vec::Vec;
 
 use crate::kernels::{Packed, gemm, sigmoid, tanh};
 
-#[cfg(not(feature = "std"))]
-use crate::compat::F32Ext;
 use crate::onnx::Graph;
 
 pub const CHUNK: usize = 512;
@@ -75,8 +74,8 @@ impl Vad {
         let basis = wn("stft.forward_basis_buffer", 258 * 256)?;
         let mut convs = Vec::new();
         for (i, (cin, cout, stride)) in [(129, 128, 1), (128, 64, 2), (64, 64, 2), (64, 128, 1)].into_iter().enumerate() {
-            let wt = wn(&crate::compat::cat_idx("encoder.", i, ".reparam_conv.weight"), cout * cin * 3)?;
-            convs.push(Conv { w: Packed::from_rows(&wt, cout, cin * 3), b: wn(&crate::compat::cat_idx("encoder.", i, ".reparam_conv.bias"), cout)?, stride });
+            let wt = wn(&format!("encoder.{i}.reparam_conv.weight"), cout * cin * 3)?;
+            convs.push(Conv { w: Packed::from_rows(&wt, cout, cin * 3), b: wn(&format!("encoder.{i}.reparam_conv.bias"), cout)?, stride });
         }
         let (bi, bh) = (wn("decoder.rnn.bias_ih", 4 * H)?, wn("decoder.rnn.bias_hh", 4 * H)?);
         Ok(Vad {
